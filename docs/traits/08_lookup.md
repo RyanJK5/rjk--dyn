@@ -49,25 +49,19 @@ rjk::duck_view<Trait>{b}.foo(5); // 3, the best match is foo(double)
 
 ## Return Types
 
-A return type must match the trait's, except that a reference to the trait's
-return type is copied, and a `void` trait member discards any result.
+A return type must match the trait's exactly, except that a `void` trait
+member discards any result.
 
 ```c++
 struct Trait {
-    auto name() const -> std::string;
     auto insert(int) -> void;
 };
 
-struct A {
-    auto name() const -> const std::string&; // copied into a std::string
-    auto insert(int) -> bool;                // result discarded
-};
-
-static_assert(rjk::satisfies<A, Trait>);
+static_assert(rjk::satisfies<std::set<int>, Trait>); // insert's result is discarded
 ```
 
-Other conversions, like `short` to `int`, don't count. Returning a `duck` has
-its own rules, described in [duck covariance](../ducks/04_duck_covariance.md).
+Returning a `duck` has its own rules, described in
+[duck covariance](../ducks/04_duck_covariance.md).
 
 ## Member Function Templates
 

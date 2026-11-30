@@ -111,21 +111,10 @@ consteval bool is_return_compatible(std::meta::info ret, std::meta::info tested_
     return false;
 }
 
-// The default lookup also accepts any return for a void member, and a
-// reference to the member's return type, which is copied or moved. Returns of
-// duck types keep their own rules.
+// The default lookup also lets a void member discard any result.
 consteval bool is_return_accepted(std::meta::info ret, std::meta::info tested_type,
                                   std::meta::info trait_ret) {
-    ret = dealias(ret);
-    trait_ret = dealias(trait_ret);
-    if (is_return_compatible(ret, tested_type, trait_ret) || is_void_type(trait_ret)) {
-        return true;
-    }
-    const bool duck_return =
-        has_template_arguments(trait_ret) &&
-        (detail::is_duck_type(trait_ret) || template_of(trait_ret) == ^^duck_ptr);
-    return !duck_return && !is_reference_type(trait_ret) &&
-           remove_cvref(ret) == remove_cv(trait_ret);
+    return is_void_type(dealias(trait_ret)) || is_return_compatible(ret, tested_type, trait_ret);
 }
 
 template <typename T, typename TraitRet>

@@ -269,18 +269,16 @@ static_assert(rjk::satisfies<FooReturnsRef, RefFooable>);
 static_assert(!rjk::satisfies<FooReturnsValue, RefFooable>);
 static_assert(!rjk::satisfies<FooReturnsConstRef, RefFooable>);
 
-// A returned reference to the member's return type is copied, and a void
-// member discards any result.
+// A void member discards any result.
 struct VoidFooable {
     auto foo() -> void;
 };
 
-static_assert(rjk::satisfies<FooReturnsConstRef, Fooable>);
-static_assert(rjk::satisfies<FooReturnsRef, Fooable>);
 static_assert(rjk::satisfies<FooReturnsString, VoidFooable>);
 static_assert(rjk::satisfies<FooReturnsVoid, VoidFooable>);
 
-// Other conversions don't satisfy it.
+// Otherwise the return type must match, even a reference to the same type,
+// which would be copied on every call.
 struct FooReturnsShort {
     auto foo() -> short { return 1; }
 };
@@ -289,30 +287,10 @@ struct ViewFooable {
     auto foo() -> std::string_view;
 };
 
+static_assert(!rjk::satisfies<FooReturnsConstRef, Fooable>);
+static_assert(!rjk::satisfies<FooReturnsRef, Fooable>);
 static_assert(!rjk::satisfies<FooReturnsShort, Fooable>);
 static_assert(!rjk::satisfies<FooReturnsString, ViewFooable>);
-
-// For a noexcept member, the copy must be noexcept too.
-struct NoexceptIntFooable {
-    auto foo() noexcept -> int;
-};
-
-struct NoexceptStringFooable {
-    auto foo() noexcept -> std::string;
-};
-
-struct FooReturnsIntRefNoexcept {
-    int x{};
-    auto foo() noexcept -> const int& { return x; }
-};
-
-struct FooReturnsStringRefNoexcept {
-    std::string s;
-    auto foo() noexcept -> const std::string& { return s; }
-};
-
-static_assert(rjk::satisfies<FooReturnsIntRefNoexcept, NoexceptIntFooable>);
-static_assert(!rjk::satisfies<FooReturnsStringRefNoexcept, NoexceptStringFooable>);
 
 // A returned duck is only taken by its own covariance rules, which don't copy.
 struct DuckFooable {
@@ -642,8 +620,14 @@ struct StrictFooable {
 };
 
 // strict still needs the return type to match exactly.
-static_assert(rjk::satisfies<FooReturnsValue, StrictFooable>);
-static_assert(!rjk::satisfies<FooReturnsConstRef, StrictFooable>);
+struct StrictVoidFooable {
+    rjk::lookup_rule function_lookup = rjk::lookup_rule::strict;
+
+    auto foo() -> void;
+};
+
+static_assert(rjk::satisfies<FooReturnsVoid, StrictVoidFooable>);
+static_assert(!rjk::satisfies<FooReturnsString, StrictVoidFooable>);
 
 struct StrictFooableInt {
     rjk::lookup_rule function_lookup = rjk::lookup_rule::strict;

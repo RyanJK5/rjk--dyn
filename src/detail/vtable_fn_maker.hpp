@@ -17,10 +17,6 @@ template <typename TraitRet, typename ActualRet>
 consteval bool is_conversion_noexcept() {
     if constexpr (is_duck_container(^^TraitRet)) {
         return TraitRet::template nothrow_constructor<std::decay_t<ActualRet>, ActualRet>;
-    } else if constexpr (std::same_as<std::remove_cvref_t<ActualRet>, TraitRet> &&
-                         !std::same_as<ActualRet, TraitRet>) {
-        // A returned reference is copied or moved.
-        return std::is_nothrow_constructible_v<TraitRet, ActualRet>;
     } else {
         return true;
     }
@@ -34,8 +30,7 @@ consteval bool is_conversion_noexcept_type(std::meta::info trait_ret, std::meta:
 template <typename TraitRet, typename ActualRet>
 constexpr TraitRet
 convert_return(ActualRet&& result) noexcept(is_conversion_noexcept<TraitRet, ActualRet>()) {
-    if constexpr (std::same_as<TraitRet, ActualRet> ||
-                  std::same_as<TraitRet, std::remove_cvref_t<ActualRet>>) {
+    if constexpr (std::same_as<TraitRet, ActualRet>) {
         return std::forward<ActualRet>(result);
     } else if constexpr (is_pointer_type(^^ActualRet)) {
         if (result == nullptr) {

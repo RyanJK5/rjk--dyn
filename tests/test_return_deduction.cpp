@@ -3,9 +3,6 @@
 
 #include <gtest/gtest.h>
 
-#include <any>
-#include <vector>
-
 namespace rjk_test {
 namespace {
 TEST(ReturnDeduction, BasicIntIterator) {
@@ -162,20 +159,6 @@ TEST(ReturnDeduction, FullIterator) {
     EXPECT_EQ(it2->foo(), 1);
     it2 = --data2.end();
     EXPECT_EQ(it2->foo(), 4);
-}
-
-TEST(ReturnDeduction, ReferenceToReturnTypeIsCopied) {
-    struct Named {
-        auto name() const -> std::vector<std::any>;
-    };
-
-    struct Person {
-        std::vector<std::any> names{1, 2};
-        auto name() const -> const std::vector<std::any>& { return names; }
-    };
-
-    rjk::duck<Named> d{Person{}};
-    EXPECT_EQ(d.name().size(), 2);
 }
 
 TEST(ReturnDeduction, VoidDiscardsResult) {

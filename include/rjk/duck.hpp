@@ -1328,21 +1328,10 @@ consteval bool is_return_compatible(std::meta::info ret, std::meta::info tested_
     return false;
 }
 
-// The default lookup also accepts any return for a void member, and a
-// reference to the member's return type, which is copied or moved. Returns of
-// duck types keep their own rules.
+// The default lookup also lets a void member discard any result.
 consteval bool is_return_accepted(std::meta::info ret, std::meta::info tested_type,
                                   std::meta::info trait_ret) {
-    ret = dealias(ret);
-    trait_ret = dealias(trait_ret);
-    if (is_return_compatible(ret, tested_type, trait_ret) || is_void_type(trait_ret)) {
-        return true;
-    }
-    const bool duck_return =
-        has_template_arguments(trait_ret) &&
-        (detail::is_duck_type(trait_ret) || template_of(trait_ret) == ^^duck_ptr);
-    return !duck_return && !is_reference_type(trait_ret) &&
-           remove_cvref(ret) == remove_cv(trait_ret);
+    return is_void_type(dealias(trait_ret)) || is_return_compatible(ret, tested_type, trait_ret);
 }
 
 template <typename T, typename TraitRet>
@@ -1742,10 +1731,6 @@ template <typename TraitRet, typename ActualRet>
 consteval bool is_conversion_noexcept() {
     if constexpr (is_duck_container(^^TraitRet)) {
         return TraitRet::template nothrow_constructor<std::decay_t<ActualRet>, ActualRet>;
-    } else if constexpr (std::same_as<std::remove_cvref_t<ActualRet>, TraitRet> &&
-                         !std::same_as<ActualRet, TraitRet>) {
-        // A returned reference is copied or moved.
-        return std::is_nothrow_constructible_v<TraitRet, ActualRet>;
     } else {
         return true;
     }
@@ -1759,8 +1744,7 @@ consteval bool is_conversion_noexcept_type(std::meta::info trait_ret, std::meta:
 template <typename TraitRet, typename ActualRet>
 constexpr TraitRet
 convert_return(ActualRet&& result) noexcept(is_conversion_noexcept<TraitRet, ActualRet>()) {
-    if constexpr (std::same_as<TraitRet, ActualRet> ||
-                  std::same_as<TraitRet, std::remove_cvref_t<ActualRet>>) {
+    if constexpr (std::same_as<TraitRet, ActualRet>) {
         return std::forward<ActualRet>(result);
     } else if constexpr (is_pointer_type(^^ActualRet)) {
         if (result == nullptr) {
