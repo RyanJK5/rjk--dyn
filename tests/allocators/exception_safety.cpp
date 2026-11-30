@@ -122,7 +122,6 @@ TEST(AllocatorExceptionSafety, FailedAllocationDuringEmplaceThrowsAndLeaksNothin
 
 // During constant evaluation every object is allocated, even one that fits
 // the buffer, so a throwing allocate has to reach the caller's catch.
-
 template <bool Noexcept>
 struct GetWithAlloc {
     using allocator = ConstexprAlloc<std::byte, Noexcept>;
