@@ -1376,10 +1376,11 @@ constexpr inline auto function_lookup_rule_for = [] consteval {
 // Whether a call's return type satisfies the trait member `sig`: accepted, or
 // only compatible under lookup_rule::strict, and for a noexcept member,
 // converted without throwing.
-consteval auto return_check_for(std::meta::info type, std::meta::info sig, bool strict) {
+consteval auto return_check_for(std::meta::info type, std::meta::info sig, lookup_rule rule) {
     return [=](auto ret) {
-        const auto same_returns = strict ? is_return_compatible(ret, type, return_type_of(sig))
-                                         : is_return_accepted(ret, type, return_type_of(sig));
+        const auto same_returns = rule == lookup_rule::strict
+                                      ? is_return_compatible(ret, type, return_type_of(sig))
+                                      : is_return_accepted(ret, type, return_type_of(sig));
 
         const auto trait_ret = dealias(return_type_of(sig));
         if (same_returns && is_noexcept(sig) && !is_conversion_noexcept_type(trait_ret, ret)) {
@@ -1392,10 +1393,10 @@ consteval auto return_check_for(std::meta::info type, std::meta::info sig, bool 
 
 // Whether calling `set` as the trait member `sig` is called satisfies it.
 consteval bool set_satisfies_sig(std::meta::info set, std::meta::info type, std::meta::info sig,
-                                 bool strict) {
+                                 lookup_rule rule) {
     std::vector args{std::meta::reflect_constant(set),
                      std::meta::reflect_constant(is_noexcept(sig)), self_type_for(sig, type),
-                     std::meta::reflect_constant(return_check_for(type, sig, strict))};
+                     std::meta::reflect_constant(return_check_for(type, sig, rule))};
     args.append_range(parameters_of(sig));
 
     return extract<bool>(substitute(^^set_satisfies, args));
@@ -1436,7 +1437,7 @@ consteval std::optional<std::meta::info> find_impl_specialization(std::meta::inf
         const auto set = rule == lookup_rule::strict
                              ? strict_impl_set(impl_struct, info, self, full_sig)
                              : choose_impl_set(impl_struct, info, self, parameters_of(full_sig));
-        if (set_satisfies_sig(set, type, full_sig, rule == lookup_rule::strict)) {
+        if (set_satisfies_sig(set, type, full_sig, rule)) {
             return set;
         }
     }
@@ -1456,7 +1457,7 @@ consteval bool has_member(const member_info& info, std::meta::info type, std::me
     }
 
     const auto set = choose_set(decay(type), info, self_type_for(sig, type), parameters_of(sig));
-    return set_satisfies_sig(set, type, sig, false);
+    return set_satisfies_sig(set, type, sig, rule);
 }
 
 consteval bool matches_function(std::meta::info type, std::meta::info trait,
