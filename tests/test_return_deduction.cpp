@@ -1,4 +1,5 @@
 #include "rjk/duck.hpp"
+#include "allocators/fixtures.hpp"
 
 #include <gtest/gtest.h>
 
@@ -160,22 +161,11 @@ TEST(ReturnDeduction, FullIterator) {
     EXPECT_EQ(it2->foo(), 4);
 }
 
-// Constructing a duck during constant evaluation allocates, so it's only
-// noexcept with an allocator whose allocate is.
-template <typename T>
-struct NothrowAlloc {
-    using value_type = T;
-    NothrowAlloc() = default;
-    template <typename U>
-    NothrowAlloc(const NothrowAlloc<U>&) noexcept {}
-    T* allocate(std::size_t n) noexcept { return std::allocator<T>{}.allocate(n); }
-    void deallocate(T* p, std::size_t n) noexcept { std::allocator<T>{}.deallocate(p, n); }
-    friend bool operator==(const NothrowAlloc&, const NothrowAlloc&) = default;
-};
-
 TEST(ReturnDeduction, Noexcept) {
+    // Constructing a duck during constant evaluation allocates, so it's only
+    // noexcept with an allocator whose allocate is.
     struct NoexceptTrait {
-        using allocator = NothrowAlloc<std::byte>;
+        using allocator = ConstexprAlloc<std::byte, true>;
         rjk::duck<NoexceptTrait> clone() noexcept;
     };
 

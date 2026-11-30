@@ -122,30 +122,6 @@ TEST(AllocatorExceptionSafety, FailedAllocationDuringEmplaceThrowsAndLeaksNothin
 
 // During constant evaluation every object is allocated, even one that fits
 // the buffer, so a throwing allocate has to reach the caller's catch.
-struct ConstexprAllocFailure {};
-
-template <typename T, bool Noexcept>
-struct ConstexprAlloc {
-    using value_type = T;
-    constexpr ConstexprAlloc() = default;
-    template <typename U>
-    constexpr ConstexprAlloc(const ConstexprAlloc<U, Noexcept>&) {}
-
-    constexpr T* allocate(std::size_t n) noexcept(Noexcept) {
-        if constexpr (!Noexcept) {
-            throw ConstexprAllocFailure{};
-        }
-        return std::allocator<T>{}.allocate(n);
-    }
-    constexpr void deallocate(T* p, std::size_t n) { std::allocator<T>{}.deallocate(p, n); }
-
-    template <typename U>
-    struct rebind {
-        using other = ConstexprAlloc<U, Noexcept>;
-    };
-
-    friend constexpr bool operator==(const ConstexprAlloc&, const ConstexprAlloc&) = default;
-};
 
 template <bool Noexcept>
 struct GetWithAlloc {
