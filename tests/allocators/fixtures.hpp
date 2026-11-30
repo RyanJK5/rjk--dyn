@@ -181,6 +181,33 @@ struct BigWidget {
     explicit BigWidget(int t = 0) : tag(t) {}
     auto to_string() const -> std::string { return "BigWidget(" + std::to_string(tag) + ")"; }
 };
+// Usable during constant evaluation. If Noexcept is false, allocate always
+// throws a ConstexprAllocFailure.
+struct ConstexprAllocFailure {};
+
+template <typename T, bool Noexcept>
+struct ConstexprAlloc {
+    using value_type = T;
+    constexpr ConstexprAlloc() = default;
+    template <typename U>
+    constexpr ConstexprAlloc(const ConstexprAlloc<U, Noexcept>&) {}
+
+    constexpr T* allocate(std::size_t n) noexcept(Noexcept) {
+        if constexpr (!Noexcept) {
+            throw ConstexprAllocFailure{};
+        }
+        return std::allocator<T>{}.allocate(n);
+    }
+    constexpr void deallocate(T* p, std::size_t n) { std::allocator<T>{}.deallocate(p, n); }
+
+    template <typename U>
+    struct rebind {
+        using other = ConstexprAlloc<U, Noexcept>;
+    };
+
+    friend constexpr bool operator==(const ConstexprAlloc&, const ConstexprAlloc&) = default;
+};
+
 } // namespace rjk_test
 
 #endif // RJK_DUCK_FIXTURES_HPP

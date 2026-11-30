@@ -1,4 +1,5 @@
 #include "rjk/duck.hpp"
+#include "allocators/fixtures.hpp"
 
 #include <gtest/gtest.h>
 
@@ -161,8 +162,16 @@ TEST(ReturnDeduction, FullIterator) {
 }
 
 TEST(ReturnDeduction, Noexcept) {
+    // Constructing a duck during constant evaluation allocates, so it's only
+    // noexcept with an allocator whose allocate is.
     struct NoexceptTrait {
+        using allocator = ConstexprAlloc<std::byte, true>;
         rjk::duck<NoexceptTrait> clone() noexcept;
+    };
+
+    // TODO(#137): satisfiable with std::allocator too.
+    struct StdAllocNoexceptTrait {
+        rjk::duck<StdAllocNoexceptTrait> clone() noexcept;
     };
 
     struct NoexceptA {
@@ -181,6 +190,7 @@ TEST(ReturnDeduction, Noexcept) {
 
     static_assert(rjk::satisfies<NoexceptA, NoexceptTrait>);
     static_assert(!rjk::satisfies<NoexceptB, NoexceptTrait>);
+    static_assert(!rjk::satisfies<NoexceptA, StdAllocNoexceptTrait>);
 }
 
 } // namespace
