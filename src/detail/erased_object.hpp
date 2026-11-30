@@ -102,18 +102,23 @@ public:
 
     template <typename T, typename... Args>
     constexpr void emplace(Args&&... args) noexcept(nothrow_create<T, Args...>) {
-        if constexpr (nothrow_create<T, Args...>) {
-            emplace_in_place<T>(std::forward<Args>(args)...);
-        } else if constexpr (nothrow_in_buffer<T, Args...>) {
-            // Only allocating during constant evaluation can throw.
-            if consteval {
-                emplace_via_temporary<T>(std::forward<Args>(args)...);
-            } else {
-                emplace_in_place<T>(std::forward<Args>(args)...);
+        const caller new_caller{&DuckVtableGenerator::template owning_vtable<T>};
+
+        if !consteval {
+            if constexpr (nothrow_in_buffer<T, Args...>) {
+                // Construction can't fail, so build directly in place.
+                m_caller.destroy(m_storage, m_alloc);
+                create<T>(m_alloc, m_storage, std::forward<Args>(args)...);
+                m_caller = new_caller;
+                return;
             }
-        } else {
-            emplace_via_temporary<T>(std::forward<Args>(args)...);
         }
+
+        // Construct the new object before destroying the old one, so a
+        // throwing constructor leaves *this unchanged.
+        storage_type tmp;
+        create<T>(m_alloc, tmp, std::forward<Args>(args)...);
+        adopt(tmp, new_caller, m_alloc);
     }
 
     constexpr erased_object(const erased_object& other)
@@ -281,23 +286,6 @@ private:
             return static_cast<address_t>(storage.buffer.data());
         }
         return static_cast<address_t>(storage.ptr);
-    }
-
-    // Replaces the object when building the new one can't fail.
-    template <typename T, typename... Args>
-    constexpr void emplace_in_place(Args&&... args) noexcept {
-        m_caller.destroy(m_storage, m_alloc);
-        create<T>(m_alloc, m_storage, std::forward<Args>(args)...);
-        m_caller = caller{&DuckVtableGenerator::template owning_vtable<T>};
-    }
-
-    // Builds the new object before destroying the old one, so a throwing
-    // constructor leaves *this unchanged.
-    template <typename T, typename... Args>
-    constexpr void emplace_via_temporary(Args&&... args) {
-        storage_type tmp;
-        create<T>(m_alloc, tmp, std::forward<Args>(args)...);
-        adopt(tmp, caller{&DuckVtableGenerator::template owning_vtable<T>}, m_alloc);
     }
 
     // Builds a T in dest through the allocator, which also allocates it
