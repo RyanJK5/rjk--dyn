@@ -111,9 +111,26 @@ consteval bool is_return_compatible(std::meta::info ret, std::meta::info tested_
     return false;
 }
 
+// The default lookup also accepts any return for a void member, and a
+// reference to the member's return type, which is copied or moved. Returns of
+// duck types keep their own rules.
+consteval bool is_return_accepted(std::meta::info ret, std::meta::info tested_type,
+                                  std::meta::info trait_ret) {
+    ret = dealias(ret);
+    trait_ret = dealias(trait_ret);
+    if (is_return_compatible(ret, tested_type, trait_ret) || is_void_type(trait_ret)) {
+        return true;
+    }
+    const bool duck_return =
+        has_template_arguments(trait_ret) &&
+        (detail::is_duck_type(trait_ret) || template_of(trait_ret) == ^^duck_ptr);
+    return !duck_return && !is_reference_type(trait_ret) &&
+           remove_cvref(ret) == remove_cv(trait_ret);
+}
+
 template <typename T, typename TraitRet>
 consteval bool check_return_value(std::meta::info ret) {
-    return is_return_compatible(ret, ^^T, ^^TraitRet);
+    return is_return_accepted(ret, ^^T, ^^TraitRet);
 }
 
 consteval bool is_strictly_compatible(std::meta::info member, std::meta::info sig,
@@ -150,11 +167,13 @@ constexpr inline auto function_lookup_rule_for = [] consteval {
     }
 }();
 
-// Whether a call's return type satisfies the trait member `sig`: compatible,
-// and for a noexcept member, converted without throwing.
-consteval auto return_check_for(std::meta::info type, std::meta::info sig) {
+// Whether a call's return type satisfies the trait member `sig`: accepted, or
+// only compatible under lookup_rule::strict, and for a noexcept member,
+// converted without throwing.
+consteval auto return_check_for(std::meta::info type, std::meta::info sig, bool strict) {
     return [=](auto ret) {
-        const auto same_returns = is_return_compatible(ret, type, return_type_of(sig));
+        const auto same_returns = strict ? is_return_compatible(ret, type, return_type_of(sig))
+                                         : is_return_accepted(ret, type, return_type_of(sig));
 
         const auto trait_ret = dealias(return_type_of(sig));
         if (same_returns && is_noexcept(sig) && !is_conversion_noexcept_type(trait_ret, ret)) {
@@ -166,10 +185,11 @@ consteval auto return_check_for(std::meta::info type, std::meta::info sig) {
 }
 
 // Whether calling `set` as the trait member `sig` is called satisfies it.
-consteval bool set_satisfies_sig(std::meta::info set, std::meta::info type, std::meta::info sig) {
+consteval bool set_satisfies_sig(std::meta::info set, std::meta::info type, std::meta::info sig,
+                                 bool strict) {
     std::vector args{std::meta::reflect_constant(set),
                      std::meta::reflect_constant(is_noexcept(sig)), self_type_for(sig, type),
-                     std::meta::reflect_constant(return_check_for(type, sig))};
+                     std::meta::reflect_constant(return_check_for(type, sig, strict))};
     args.append_range(parameters_of(sig));
 
     return extract<bool>(substitute(^^set_satisfies, args));
@@ -210,7 +230,7 @@ consteval std::optional<std::meta::info> find_impl_specialization(std::meta::inf
         const auto set = rule == lookup_rule::strict
                              ? strict_impl_set(impl_struct, info, self, full_sig)
                              : choose_impl_set(impl_struct, info, self, parameters_of(full_sig));
-        if (set_satisfies_sig(set, type, full_sig)) {
+        if (set_satisfies_sig(set, type, full_sig, rule == lookup_rule::strict)) {
             return set;
         }
     }
@@ -230,7 +250,7 @@ consteval bool has_member(const member_info& info, std::meta::info type, std::me
     }
 
     const auto set = choose_set(decay(type), info, self_type_for(sig, type), parameters_of(sig));
-    return set_satisfies_sig(set, type, sig);
+    return set_satisfies_sig(set, type, sig, false);
 }
 
 consteval bool matches_function(std::meta::info type, std::meta::info trait,
@@ -364,7 +384,7 @@ consteval bool matches_operator(std::meta::info type, std::meta::info op_member)
         }
         const auto ret_type = invoke_result(ref_type, param_types);
         const auto has_member =
-            detail::is_return_compatible(ret_type, type, return_type_of(op_member));
+            detail::is_return_accepted(ret_type, type, return_type_of(op_member));
         return has_member;
     }
     if (member_op == op_square_brackets) {
@@ -376,7 +396,7 @@ consteval bool matches_operator(std::meta::info type, std::meta::info op_member)
         }
         const auto ret_type = detail::subscript_result(ref_type, param_types);
         const auto has_member =
-            detail::is_return_compatible(ret_type, type, return_type_of(op_member));
+            detail::is_return_accepted(ret_type, type, return_type_of(op_member));
         return has_member;
     }
 
