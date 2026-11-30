@@ -76,6 +76,11 @@ duck(std::allocator_arg_t, const allocator_type& alloc, duck&& other);  // (12)
 (1), (3), (5) and (7) require `allocator_type` to be default-constructible.
 `duck` has no default constructor.
 
+(1)–(6) are `noexcept` when `T` fits the buffer and the allocator constructs it
+without throwing. Since every object is allocated during constant evaluation,
+the allocator's `allocate` must also be `noexcept`, which `std::allocator`'s
+isn't.
+
 ## Destructor
 
 ```c++

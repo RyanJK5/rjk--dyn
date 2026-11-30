@@ -120,5 +120,67 @@ TEST(AllocatorExceptionSafety, FailedAllocationDuringEmplaceThrowsAndLeaksNothin
     EXPECT_EQ(counter.deallocs, 0);
 }
 
+// During constant evaluation every object is allocated, even one that fits
+// the buffer, so a throwing allocate has to reach the caller's catch.
+struct ConstexprAllocFailure {};
+
+template <typename T, bool Noexcept>
+struct ConstexprAlloc {
+    using value_type = T;
+    constexpr ConstexprAlloc() = default;
+    template <typename U>
+    constexpr ConstexprAlloc(const ConstexprAlloc<U, Noexcept>&) {}
+
+    constexpr T* allocate(std::size_t n) noexcept(Noexcept) {
+        if constexpr (!Noexcept) {
+            throw ConstexprAllocFailure{};
+        }
+        return std::allocator<T>{}.allocate(n);
+    }
+    constexpr void deallocate(T* p, std::size_t n) { std::allocator<T>{}.deallocate(p, n); }
+
+    template <typename U>
+    struct rebind {
+        using other = ConstexprAlloc<U, Noexcept>;
+    };
+
+    friend constexpr bool operator==(const ConstexprAlloc&, const ConstexprAlloc&) = default;
+};
+
+template <bool Noexcept>
+struct GetWithAlloc {
+    using allocator = ConstexprAlloc<std::byte, Noexcept>;
+    auto get() const -> int;
+};
+
+struct SmallGet {
+    constexpr auto get() const -> int { return 4; }
+};
+
+using ThrowingDuck = rjk::duck<GetWithAlloc<false>>;
+using NothrowDuck = rjk::duck<GetWithAlloc<true>>;
+
+static_assert(!noexcept(ThrowingDuck{std::in_place_type<SmallGet>}));
+static_assert(!noexcept(rjk::emplace<SmallGet>(std::declval<ThrowingDuck&>())));
+static_assert(noexcept(NothrowDuck{std::in_place_type<SmallGet>}));
+static_assert(noexcept(rjk::emplace<SmallGet>(std::declval<NothrowDuck&>())));
+
+constexpr int construct_and_catch() {
+    try {
+        ThrowingDuck d{std::in_place_type<SmallGet>};
+        return d.get();
+    } catch (ConstexprAllocFailure) {
+        return -1;
+    }
+}
+static_assert(construct_and_catch() == -1);
+
+constexpr int construct_without_throwing() {
+    NothrowDuck d{std::in_place_type<SmallGet>};
+    rjk::emplace<SmallGet>(d);
+    return d.get();
+}
+static_assert(construct_without_throwing() == 4);
+
 } // namespace
 } // namespace rjk_test

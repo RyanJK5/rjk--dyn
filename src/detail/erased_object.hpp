@@ -69,12 +69,21 @@ public:
     template <typename T>
     constexpr static bool fits_sbo = DuckVtableGenerator::template fits_buffer<T>;
 
-    // Whether building a T from Args can't throw: it goes in the buffer, and
-    // the allocator constructs it without throwing.
+    // Whether building a T from Args can't throw at runtime: it goes in the
+    // buffer, and the allocator constructs it without throwing.
     template <typename T, typename... Args>
-    constexpr static bool nothrow_create =
+    constexpr static bool nothrow_in_buffer =
         fits_sbo<T> &&
         is_nothrow_allocator_constructible<typename traits::template rebind_alloc<T>, T, Args...>;
+
+    template <typename T>
+    constexpr static bool nothrow_allocate =
+        noexcept(std::declval<typename traits::template rebind_alloc<T>&>().allocate(1uz));
+
+    // Whether building a T from Args can't throw. During constant evaluation
+    // every object is allocated, so allocating mustn't throw either.
+    template <typename T, typename... Args>
+    constexpr static bool nothrow_create = nothrow_in_buffer<T, Args...> && nothrow_allocate<T>;
 
     // Whether this erased_object can take over another's object as-is: only
     // if both would store it in the same place, with the same allocator type.
@@ -93,19 +102,17 @@ public:
 
     template <typename T, typename... Args>
     constexpr void emplace(Args&&... args) noexcept(nothrow_create<T, Args...>) {
-        const caller new_caller{&DuckVtableGenerator::template owning_vtable<T>};
-
         if constexpr (nothrow_create<T, Args...>) {
-            // Construction can't fail, so build directly in place.
-            m_caller.destroy(m_storage, m_alloc);
-            create<T>(m_alloc, m_storage, std::forward<Args>(args)...);
-            m_caller = new_caller;
+            emplace_in_place<T>(std::forward<Args>(args)...);
+        } else if constexpr (nothrow_in_buffer<T, Args...>) {
+            // Only allocating during constant evaluation can throw.
+            if consteval {
+                emplace_via_temporary<T>(std::forward<Args>(args)...);
+            } else {
+                emplace_in_place<T>(std::forward<Args>(args)...);
+            }
         } else {
-            // Construct the new object before destroying the old one, so
-            // a throwing constructor leaves *this unchanged.
-            storage_type tmp;
-            create<T>(m_alloc, tmp, std::forward<Args>(args)...);
-            adopt(tmp, new_caller, m_alloc);
+            emplace_via_temporary<T>(std::forward<Args>(args)...);
         }
     }
 
@@ -276,6 +283,23 @@ private:
         return static_cast<address_t>(storage.ptr);
     }
 
+    // Replaces the object when building the new one can't fail.
+    template <typename T, typename... Args>
+    constexpr void emplace_in_place(Args&&... args) noexcept {
+        m_caller.destroy(m_storage, m_alloc);
+        create<T>(m_alloc, m_storage, std::forward<Args>(args)...);
+        m_caller = caller{&DuckVtableGenerator::template owning_vtable<T>};
+    }
+
+    // Builds the new object before destroying the old one, so a throwing
+    // constructor leaves *this unchanged.
+    template <typename T, typename... Args>
+    constexpr void emplace_via_temporary(Args&&... args) {
+        storage_type tmp;
+        create<T>(m_alloc, tmp, std::forward<Args>(args)...);
+        adopt(tmp, caller{&DuckVtableGenerator::template owning_vtable<T>}, m_alloc);
+    }
+
     // Builds a T in dest through the allocator, which also allocates it
     // unless it's buffered.
     template <typename T, typename... Args>
@@ -386,8 +410,8 @@ consteval void vtable_generator<Traits...>::set_storage_functions(owning_table& 
         src.ptr = nullptr;
     };
 
-    static_vtable.move = [](void* src, storage_type& dest,
-                            const allocator& alloc) noexcept(fits_sbo) {
+    static_vtable.move = [](void* src, storage_type& dest, const allocator& alloc) noexcept(
+                             object_t::template nothrow_create<T, T>) {
         object_t::template create<T>(alloc, dest, std::move(*std::launder(static_cast<T*>(src))));
     };
 

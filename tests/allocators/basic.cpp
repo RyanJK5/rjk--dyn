@@ -63,7 +63,7 @@ struct ExactNoexceptAlloc {
     template <typename U>
     ExactNoexceptAlloc(const ExactNoexceptAlloc<U>&) noexcept {}
 
-    T* allocate(std::size_t n) { return std::allocator<T>{}.allocate(n); }
+    T* allocate(std::size_t n) noexcept { return std::allocator<T>{}.allocate(n); }
     void deallocate(T* p, std::size_t n) noexcept { std::allocator<T>{}.deallocate(p, n); }
 
     template <typename U, typename... Args>
