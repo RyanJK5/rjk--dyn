@@ -161,6 +161,24 @@ TEST(ReturnDeduction, FullIterator) {
     EXPECT_EQ(it2->foo(), 4);
 }
 
+TEST(ReturnDeduction, VoidDiscardsResult) {
+    struct Pushable {
+        auto push(int) -> void;
+        auto operator()(int) -> void;
+    };
+
+    struct Stack {
+        int count{};
+        [[nodiscard]] auto push(int) -> bool { return ++count > 0; }
+        [[nodiscard]] auto operator()(int) -> int { return ++count; }
+    };
+
+    rjk::duck<Pushable, rjk::rtti> d{Stack{}};
+    d.push(1);
+    d(2);
+    EXPECT_EQ(rjk::get<Stack>(d).count, 2);
+}
+
 TEST(ReturnDeduction, Noexcept) {
     // Constructing a duck during constant evaluation allocates, so it's only
     // noexcept with an allocator whose allocate is.

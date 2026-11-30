@@ -26,10 +26,10 @@ consteval bool is_conversion_noexcept_type(std::meta::info trait_ret, std::meta:
     return extract<bool (*)()>(substitute(^^is_conversion_noexcept, {trait_ret, actual_ret}))();
 }
 
-// Return deduction implementation for duck.
+// Converts a call's result to the trait member's return type.
 template <typename TraitRet, typename ActualRet>
 constexpr TraitRet
-convert_duck_return(ActualRet&& result) noexcept(is_conversion_noexcept<TraitRet, ActualRet>()) {
+convert_return(ActualRet&& result) noexcept(is_conversion_noexcept<TraitRet, ActualRet>()) {
     if constexpr (std::same_as<TraitRet, ActualRet>) {
         return std::forward<ActualRet>(result);
     } else if constexpr (is_pointer_type(^^ActualRet)) {
@@ -93,12 +93,12 @@ struct vtable_fn_maker<Ret(Args...) noexcept(Noexcept), Qualifiers, T, Invoker, 
 
         auto* typed = Access::template object<obj_type>(context);
 
-        // We have to branch here so a void type doesn't get forwarded to
-        // convert_duck_return.
+        // A void member discards the result, which may not be void.
         if constexpr (std::same_as<Ret, void>) {
-            return Invoker{}(static_cast<ref_type>(*typed), std::forward<Args>(args)...);
+            static_cast<void>(
+                Invoker{}(static_cast<ref_type>(*typed), std::forward<Args>(args)...));
         } else {
-            return convert_duck_return<Ret>(
+            return convert_return<Ret>(
                 Invoker{}(static_cast<ref_type>(*typed), std::forward<Args>(args)...));
         }
     }
@@ -129,48 +129,48 @@ struct vtable_op_maker<Ret(Args...) noexcept(Noexcept), Qualifiers, Op, Kind, T,
 
         if constexpr (Op == op_parentheses) {
             if constexpr (std::same_as<Ret, void>) {
-                static_cast<ref_type>(*typed)(std::forward<Args>(args)...);
+                static_cast<void>(static_cast<ref_type>(*typed)(std::forward<Args>(args)...));
                 return;
             } else {
                 decltype(auto) result = static_cast<ref_type>(*typed)(std::forward<Args>(args)...);
-                return convert_duck_return<Ret>(std::forward<decltype(result)>(result));
+                return convert_return<Ret>(std::forward<decltype(result)>(result));
             }
         } else if constexpr (Op == op_square_brackets) {
             if constexpr (std::same_as<Ret, void>) {
-                static_cast<ref_type>(*typed)[std::forward<Args>(args)...];
+                static_cast<void>(static_cast<ref_type>(*typed)[std::forward<Args>(args)...]);
                 return;
             } else {
                 decltype(auto) result = static_cast<ref_type>(*typed)[std::forward<Args>(args)...];
-                return convert_duck_return<Ret>(std::forward<decltype(result)>(result));
+                return convert_return<Ret>(std::forward<decltype(result)>(result));
             }
         } else if constexpr (Kind == op_overload_kind::unary) {
             if constexpr (std::same_as<Ret, void>) {
-                do_unary_op<Op, Noexcept>(static_cast<ref_type>(*typed));
+                static_cast<void>(do_unary_op<Op, Noexcept>(static_cast<ref_type>(*typed)));
                 return;
             } else {
                 decltype(auto) result = do_unary_op<Op, Noexcept>(static_cast<ref_type>(*typed));
-                return convert_duck_return<Ret>(std::forward<decltype(result)>(result));
+                return convert_return<Ret>(std::forward<decltype(result)>(result));
             }
         } else {
             if constexpr (Kind == op_overload_kind::binary_lhs) {
                 if constexpr (std::same_as<Ret, void>) {
-                    do_binary_op<Op, Noexcept>(static_cast<ref_type>(*typed),
-                                               std::forward<Args...[0]>(args...[0]));
+                    static_cast<void>(do_binary_op<Op, Noexcept>(
+                        static_cast<ref_type>(*typed), std::forward<Args...[0]>(args...[0])));
                     return;
                 } else {
                     decltype(auto) result = do_binary_op<Op, Noexcept>(
                         static_cast<ref_type>(*typed), std::forward<Args...[0]>(args...[0]));
-                    return convert_duck_return<Ret>(std::forward<decltype(result)>(result));
+                    return convert_return<Ret>(std::forward<decltype(result)>(result));
                 }
             } else {
                 if constexpr (std::same_as<Ret, void>) {
-                    do_binary_op<Op, Noexcept>(std::forward<Args...[0]>(args...[0]),
-                                               static_cast<ref_type>(*typed));
+                    static_cast<void>(do_binary_op<Op, Noexcept>(
+                        std::forward<Args...[0]>(args...[0]), static_cast<ref_type>(*typed)));
                     return;
                 } else {
                     decltype(auto) result = do_binary_op<Op, Noexcept>(
                         std::forward<Args...[0]>(args...[0]), static_cast<ref_type>(*typed));
-                    return convert_duck_return<Ret>(std::forward<decltype(result)>(result));
+                    return convert_return<Ret>(std::forward<decltype(result)>(result));
                 }
             }
         }

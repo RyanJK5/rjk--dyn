@@ -47,6 +47,22 @@ B b{};
 rjk::duck_view<Trait>{b}.foo(5); // 3, the best match is foo(double)
 ```
 
+## Return Types
+
+A return type must match the trait's exactly, except that a `void` trait
+member discards any result.
+
+```c++
+struct Trait {
+    auto insert(int) -> void;
+};
+
+static_assert(rjk::satisfies<std::set<int>, Trait>); // insert's result is discarded
+```
+
+Returning a `duck` has its own rules, described in
+[duck covariance](../ducks/04_duck_covariance.md).
+
 ## Member Function Templates
 
 Member function templates, including members with an explicit object
@@ -140,8 +156,8 @@ static_assert(!rjk::satisfies<A, Trait>);
 
 Currently, `lookup_rule::none` and `lookup_rule::strict` are provided, with
 more customization planned. `none` will use default overload resolution,
-and `strict` will search for an *exact* signature match (but still allows
-duck-covariant returns). `strict` never matches
+and `strict` will search for an *exact* signature match, including the
+[return type](#return-types) (but still allows duck-covariant returns). `strict` never matches
 [member function templates](#member-function-templates), since they don't have
 an exact signature.
 

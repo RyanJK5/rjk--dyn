@@ -7,6 +7,7 @@
 
 #include <concepts>
 #include <string>
+#include <string_view>
 #include <type_traits>
 
 #include <gtest/gtest.h>
@@ -267,6 +268,45 @@ struct FooReturnsRef {
 static_assert(rjk::satisfies<FooReturnsRef, RefFooable>);
 static_assert(!rjk::satisfies<FooReturnsValue, RefFooable>);
 static_assert(!rjk::satisfies<FooReturnsConstRef, RefFooable>);
+
+// A void member discards any result.
+struct VoidFooable {
+    auto foo() -> void;
+};
+
+static_assert(rjk::satisfies<FooReturnsString, VoidFooable>);
+static_assert(rjk::satisfies<FooReturnsVoid, VoidFooable>);
+
+// Otherwise the return type must match, even a reference to the same type,
+// which would be copied on every call.
+struct FooReturnsShort {
+    auto foo() -> short { return 1; }
+};
+
+struct ViewFooable {
+    auto foo() -> std::string_view;
+};
+
+static_assert(!rjk::satisfies<FooReturnsConstRef, Fooable>);
+static_assert(!rjk::satisfies<FooReturnsRef, Fooable>);
+static_assert(!rjk::satisfies<FooReturnsShort, Fooable>);
+static_assert(!rjk::satisfies<FooReturnsString, ViewFooable>);
+
+// A returned duck is only taken by its own covariance rules, which don't copy.
+struct DuckFooable {
+    auto foo() -> rjk::duck<Fooable>;
+};
+
+struct FooReturnsDuck {
+    auto foo() -> rjk::duck<Fooable>;
+};
+
+struct FooReturnsDuckRef {
+    auto foo() -> const rjk::duck<Fooable>&;
+};
+
+static_assert(rjk::satisfies<FooReturnsDuck, DuckFooable>);
+static_assert(!rjk::satisfies<FooReturnsDuckRef, DuckFooable>);
 
 // ---------------------------------------------------------------------------
 // Duck covariance (docs/ducks/04_duck_covariance.md)
@@ -578,6 +618,16 @@ struct StrictFooable {
 
     auto foo() -> int;
 };
+
+// strict still needs the return type to match exactly.
+struct StrictVoidFooable {
+    rjk::lookup_rule function_lookup = rjk::lookup_rule::strict;
+
+    auto foo() -> void;
+};
+
+static_assert(rjk::satisfies<FooReturnsVoid, StrictVoidFooable>);
+static_assert(!rjk::satisfies<FooReturnsString, StrictVoidFooable>);
 
 struct StrictFooableInt {
     rjk::lookup_rule function_lookup = rjk::lookup_rule::strict;

@@ -1328,9 +1328,15 @@ consteval bool is_return_compatible(std::meta::info ret, std::meta::info tested_
     return false;
 }
 
+// The default lookup also lets a void member discard any result.
+consteval bool is_return_accepted(std::meta::info ret, std::meta::info tested_type,
+                                  std::meta::info trait_ret) {
+    return is_void_type(dealias(trait_ret)) || is_return_compatible(ret, tested_type, trait_ret);
+}
+
 template <typename T, typename TraitRet>
 consteval bool check_return_value(std::meta::info ret) {
-    return is_return_compatible(ret, ^^T, ^^TraitRet);
+    return is_return_accepted(ret, ^^T, ^^TraitRet);
 }
 
 consteval bool is_strictly_compatible(std::meta::info member, std::meta::info sig,
@@ -1367,11 +1373,14 @@ constexpr inline auto function_lookup_rule_for = [] consteval {
     }
 }();
 
-// Whether a call's return type satisfies the trait member `sig`: compatible,
-// and for a noexcept member, converted without throwing.
-consteval auto return_check_for(std::meta::info type, std::meta::info sig) {
+// Whether a call's return type satisfies the trait member `sig`: accepted, or
+// only compatible under lookup_rule::strict, and for a noexcept member,
+// converted without throwing.
+consteval auto return_check_for(std::meta::info type, std::meta::info sig, lookup_rule rule) {
     return [=](auto ret) {
-        const auto same_returns = is_return_compatible(ret, type, return_type_of(sig));
+        const auto same_returns = rule == lookup_rule::strict
+                                      ? is_return_compatible(ret, type, return_type_of(sig))
+                                      : is_return_accepted(ret, type, return_type_of(sig));
 
         const auto trait_ret = dealias(return_type_of(sig));
         if (same_returns && is_noexcept(sig) && !is_conversion_noexcept_type(trait_ret, ret)) {
@@ -1383,10 +1392,11 @@ consteval auto return_check_for(std::meta::info type, std::meta::info sig) {
 }
 
 // Whether calling `set` as the trait member `sig` is called satisfies it.
-consteval bool set_satisfies_sig(std::meta::info set, std::meta::info type, std::meta::info sig) {
+consteval bool set_satisfies_sig(std::meta::info set, std::meta::info type, std::meta::info sig,
+                                 lookup_rule rule) {
     std::vector args{std::meta::reflect_constant(set),
                      std::meta::reflect_constant(is_noexcept(sig)), self_type_for(sig, type),
-                     std::meta::reflect_constant(return_check_for(type, sig))};
+                     std::meta::reflect_constant(return_check_for(type, sig, rule))};
     args.append_range(parameters_of(sig));
 
     return extract<bool>(substitute(^^set_satisfies, args));
@@ -1427,7 +1437,7 @@ consteval std::optional<std::meta::info> find_impl_specialization(std::meta::inf
         const auto set = rule == lookup_rule::strict
                              ? strict_impl_set(impl_struct, info, self, full_sig)
                              : choose_impl_set(impl_struct, info, self, parameters_of(full_sig));
-        if (set_satisfies_sig(set, type, full_sig)) {
+        if (set_satisfies_sig(set, type, full_sig, rule)) {
             return set;
         }
     }
@@ -1447,7 +1457,7 @@ consteval bool has_member(const member_info& info, std::meta::info type, std::me
     }
 
     const auto set = choose_set(decay(type), info, self_type_for(sig, type), parameters_of(sig));
-    return set_satisfies_sig(set, type, sig);
+    return set_satisfies_sig(set, type, sig, rule);
 }
 
 consteval bool matches_function(std::meta::info type, std::meta::info trait,
@@ -1581,7 +1591,7 @@ consteval bool matches_operator(std::meta::info type, std::meta::info op_member)
         }
         const auto ret_type = invoke_result(ref_type, param_types);
         const auto has_member =
-            detail::is_return_compatible(ret_type, type, return_type_of(op_member));
+            detail::is_return_accepted(ret_type, type, return_type_of(op_member));
         return has_member;
     }
     if (member_op == op_square_brackets) {
@@ -1593,7 +1603,7 @@ consteval bool matches_operator(std::meta::info type, std::meta::info op_member)
         }
         const auto ret_type = detail::subscript_result(ref_type, param_types);
         const auto has_member =
-            detail::is_return_compatible(ret_type, type, return_type_of(op_member));
+            detail::is_return_accepted(ret_type, type, return_type_of(op_member));
         return has_member;
     }
 
@@ -1731,10 +1741,10 @@ consteval bool is_conversion_noexcept_type(std::meta::info trait_ret, std::meta:
     return extract<bool (*)()>(substitute(^^is_conversion_noexcept, {trait_ret, actual_ret}))();
 }
 
-// Return deduction implementation for duck.
+// Converts a call's result to the trait member's return type.
 template <typename TraitRet, typename ActualRet>
 constexpr TraitRet
-convert_duck_return(ActualRet&& result) noexcept(is_conversion_noexcept<TraitRet, ActualRet>()) {
+convert_return(ActualRet&& result) noexcept(is_conversion_noexcept<TraitRet, ActualRet>()) {
     if constexpr (std::same_as<TraitRet, ActualRet>) {
         return std::forward<ActualRet>(result);
     } else if constexpr (is_pointer_type(^^ActualRet)) {
@@ -1798,12 +1808,12 @@ struct vtable_fn_maker<Ret(Args...) noexcept(Noexcept), Qualifiers, T, Invoker, 
 
         auto* typed = Access::template object<obj_type>(context);
 
-        // We have to branch here so a void type doesn't get forwarded to
-        // convert_duck_return.
+        // A void member discards the result, which may not be void.
         if constexpr (std::same_as<Ret, void>) {
-            return Invoker{}(static_cast<ref_type>(*typed), std::forward<Args>(args)...);
+            static_cast<void>(
+                Invoker{}(static_cast<ref_type>(*typed), std::forward<Args>(args)...));
         } else {
-            return convert_duck_return<Ret>(
+            return convert_return<Ret>(
                 Invoker{}(static_cast<ref_type>(*typed), std::forward<Args>(args)...));
         }
     }
@@ -1834,48 +1844,48 @@ struct vtable_op_maker<Ret(Args...) noexcept(Noexcept), Qualifiers, Op, Kind, T,
 
         if constexpr (Op == op_parentheses) {
             if constexpr (std::same_as<Ret, void>) {
-                static_cast<ref_type>(*typed)(std::forward<Args>(args)...);
+                static_cast<void>(static_cast<ref_type>(*typed)(std::forward<Args>(args)...));
                 return;
             } else {
                 decltype(auto) result = static_cast<ref_type>(*typed)(std::forward<Args>(args)...);
-                return convert_duck_return<Ret>(std::forward<decltype(result)>(result));
+                return convert_return<Ret>(std::forward<decltype(result)>(result));
             }
         } else if constexpr (Op == op_square_brackets) {
             if constexpr (std::same_as<Ret, void>) {
-                static_cast<ref_type>(*typed)[std::forward<Args>(args)...];
+                static_cast<void>(static_cast<ref_type>(*typed)[std::forward<Args>(args)...]);
                 return;
             } else {
                 decltype(auto) result = static_cast<ref_type>(*typed)[std::forward<Args>(args)...];
-                return convert_duck_return<Ret>(std::forward<decltype(result)>(result));
+                return convert_return<Ret>(std::forward<decltype(result)>(result));
             }
         } else if constexpr (Kind == op_overload_kind::unary) {
             if constexpr (std::same_as<Ret, void>) {
-                do_unary_op<Op, Noexcept>(static_cast<ref_type>(*typed));
+                static_cast<void>(do_unary_op<Op, Noexcept>(static_cast<ref_type>(*typed)));
                 return;
             } else {
                 decltype(auto) result = do_unary_op<Op, Noexcept>(static_cast<ref_type>(*typed));
-                return convert_duck_return<Ret>(std::forward<decltype(result)>(result));
+                return convert_return<Ret>(std::forward<decltype(result)>(result));
             }
         } else {
             if constexpr (Kind == op_overload_kind::binary_lhs) {
                 if constexpr (std::same_as<Ret, void>) {
-                    do_binary_op<Op, Noexcept>(static_cast<ref_type>(*typed),
-                                               std::forward<Args...[0]>(args...[0]));
+                    static_cast<void>(do_binary_op<Op, Noexcept>(
+                        static_cast<ref_type>(*typed), std::forward<Args...[0]>(args...[0])));
                     return;
                 } else {
                     decltype(auto) result = do_binary_op<Op, Noexcept>(
                         static_cast<ref_type>(*typed), std::forward<Args...[0]>(args...[0]));
-                    return convert_duck_return<Ret>(std::forward<decltype(result)>(result));
+                    return convert_return<Ret>(std::forward<decltype(result)>(result));
                 }
             } else {
                 if constexpr (std::same_as<Ret, void>) {
-                    do_binary_op<Op, Noexcept>(std::forward<Args...[0]>(args...[0]),
-                                               static_cast<ref_type>(*typed));
+                    static_cast<void>(do_binary_op<Op, Noexcept>(
+                        std::forward<Args...[0]>(args...[0]), static_cast<ref_type>(*typed)));
                     return;
                 } else {
                     decltype(auto) result = do_binary_op<Op, Noexcept>(
                         std::forward<Args...[0]>(args...[0]), static_cast<ref_type>(*typed));
-                    return convert_duck_return<Ret>(std::forward<decltype(result)>(result));
+                    return convert_return<Ret>(std::forward<decltype(result)>(result));
                 }
             }
         }
