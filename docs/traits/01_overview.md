@@ -24,8 +24,7 @@ be ignored.
 > Both trailing return and regular return syntax are accepted. For consistency,
 > this library uses trailing return types.
 
-Any other kind of member is a compile error, so all of the following traits are
-ill-formed:
+All of the following traits are ill-formed, and are compile errors:
 
 ```c++
 struct TraitA {
@@ -38,17 +37,11 @@ struct TraitB {
 };
 
 struct TraitC {
-    auto doSmth() -> void;
-
-    int someMember; // data member that isn't an option
-};
-
-struct TraitD {
     auto doSmth(const char*, ...) -> void; // C-style variadic function
 };
 
-struct TraitE {
-    auto operator==(const TraitE&) const -> bool; // parameter of the trait's own type
+struct TraitD {
+    auto operator==(const TraitD&) const -> bool; // parameter of the trait's own type
 };
 ```
 

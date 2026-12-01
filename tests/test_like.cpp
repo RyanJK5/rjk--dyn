@@ -177,7 +177,6 @@ struct WithUnerasableMembers {
     static auto make() -> int;
     auto log(const char*, ...) -> void;
     auto operator==(const WithUnerasableMembers&) const -> bool;
-    int data;
     auto get() const -> int;
 };
 

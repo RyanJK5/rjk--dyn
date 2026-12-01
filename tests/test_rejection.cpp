@@ -232,13 +232,9 @@ struct ReturnsCharPtr {
 };
 static_assert(!rjk::satisfies<ReturnsCharPtr, NoexceptStringable>);
 
-// Options, type aliases and virtual functions are allowed in a trait. Members
-// that aren't are compile errors, tested in compile_fail/.
+// Type aliases and virtual functions are allowed in a trait. Members that
+// aren't are compile errors, tested in compile_fail/.
 struct AllowedMembers {
-    std::size_t sbo_size = 32;
-    static constexpr std::size_t sbo_alignment = alignof(void*);
-    rjk::lookup_rule function_lookup = rjk::lookup_rule::none;
-    using allocator = std::allocator<std::byte>;
     using value_type = int;
     virtual auto foo() -> value_type;
 };

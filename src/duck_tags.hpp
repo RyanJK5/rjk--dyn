@@ -291,16 +291,6 @@ consteval std::optional<std::string_view> unsupported_reason(std::meta::info tra
     if (is_function_template(member)) {
         return "member function templates are not allowed in a trait definition";
     }
-    // Static data members are reflected as variables.
-    const bool is_data_member = is_nonstatic_data_member(member) || is_variable(member);
-    if (is_data_member) {
-        const bool is_option =
-            has_identifier(member) && std::ranges::contains(option_names, identifier_of(member));
-        if (is_option) {
-            return std::nullopt;
-        }
-        return "data members other than options are not allowed in a trait definition";
-    }
 
     // Implicit members, and special members like copyable's copy constructor,
     // aren't part of the interface.
@@ -374,7 +364,7 @@ consteval std::vector<std::meta::info> all_trait_members(std::meta::info trait) 
                    }
                    if ((is_nonstatic_data_member(member) || is_static_member(member)) &&
                        (type_of(member) == ^^lookup_rule)) {
-                       return identifier_of(member) == function_lookup_option;
+                       return identifier_of(member) == "function_lookup";
                    }
                    if (!using_like) {
                        display_error(std::string{"Trait '"} + display_string_of(trait) +

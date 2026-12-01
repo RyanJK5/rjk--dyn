@@ -763,16 +763,6 @@ concept valid_trait_set = [] consteval {
     return dupe_it == traits.end();
 }();
 
-// The data members a trait may declare as options.
-constexpr inline std::string_view sbo_size_option = "sbo_size";
-constexpr inline std::string_view sbo_alignment_option = "sbo_alignment";
-constexpr inline std::string_view function_lookup_option = "function_lookup";
-constexpr inline std::array option_names{sbo_size_option, sbo_alignment_option,
-                                         function_lookup_option};
-
-// The type a trait may declare as an option.
-constexpr inline std::string_view allocator_option = "allocator";
-
 template <typename T>
 concept function_signature = std::is_function_v<T>;
 
@@ -1518,16 +1508,6 @@ consteval std::optional<std::string_view> unsupported_reason(std::meta::info tra
     if (is_function_template(member)) {
         return "member function templates are not allowed in a trait definition";
     }
-    // Static data members are reflected as variables.
-    const bool is_data_member = is_nonstatic_data_member(member) || is_variable(member);
-    if (is_data_member) {
-        const bool is_option =
-            has_identifier(member) && std::ranges::contains(option_names, identifier_of(member));
-        if (is_option) {
-            return std::nullopt;
-        }
-        return "data members other than options are not allowed in a trait definition";
-    }
 
     // Implicit members, and special members like copyable's copy constructor,
     // aren't part of the interface.
@@ -1601,7 +1581,7 @@ consteval std::vector<std::meta::info> all_trait_members(std::meta::info trait) 
                    }
                    if ((is_nonstatic_data_member(member) || is_static_member(member)) &&
                        (type_of(member) == ^^lookup_rule)) {
-                       return identifier_of(member) == function_lookup_option;
+                       return identifier_of(member) == "function_lookup";
                    }
                    if (!using_like) {
                        display_error(std::string{"Trait '"} + display_string_of(trait) +
@@ -2018,22 +1998,21 @@ struct options_data {
             // clang-format on
             if constexpr (requires(trait_type t) { t.sbo_size; }) {
                 constexpr auto value = trait_type{}.sbo_size;
-                handle_conflict(sbo_size_option, sbo_size, trait, sbo_size_value == value,
+                handle_conflict("sbo_size", sbo_size, trait, sbo_size_value == value,
                                 index_to_string(sbo_size_value), index_to_string(value));
                 sbo_size = trait;
                 sbo_size_value = value;
             }
             if constexpr (requires(trait_type t) { t.sbo_alignment; }) {
                 constexpr auto value = trait_type{}.sbo_alignment;
-                handle_conflict(sbo_alignment_option, sbo_alignment, trait,
-                                sbo_alignment_value == value, index_to_string(sbo_alignment_value),
-                                index_to_string(value));
+                handle_conflict("sbo_alignment", sbo_alignment, trait, sbo_alignment_value == value,
+                                index_to_string(sbo_alignment_value), index_to_string(value));
                 sbo_alignment = trait;
                 sbo_alignment_value = value;
             }
             if constexpr (requires { typename trait_type::allocator; }) {
                 constexpr auto value = dealias(^^typename trait_type::allocator);
-                handle_conflict(allocator_option, allocator_type, trait, allocator_value == value,
+                handle_conflict("allocator", allocator_type, trait, allocator_value == value,
                                 display_string_of(allocator_value), display_string_of(value));
                 allocator_type = trait;
                 allocator_value = value;

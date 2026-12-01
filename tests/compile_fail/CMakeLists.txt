@@ -3,7 +3,6 @@ set(compile_fail_tests
     member_template
     static_member
     c_variadic
-    data_member
     own_type_parameter
     base_member)
 

@@ -43,22 +43,21 @@ struct options_data {
             // clang-format on
             if constexpr (requires(trait_type t) { t.sbo_size; }) {
                 constexpr auto value = trait_type{}.sbo_size;
-                handle_conflict(sbo_size_option, sbo_size, trait, sbo_size_value == value,
+                handle_conflict("sbo_size", sbo_size, trait, sbo_size_value == value,
                                 index_to_string(sbo_size_value), index_to_string(value));
                 sbo_size = trait;
                 sbo_size_value = value;
             }
             if constexpr (requires(trait_type t) { t.sbo_alignment; }) {
                 constexpr auto value = trait_type{}.sbo_alignment;
-                handle_conflict(sbo_alignment_option, sbo_alignment, trait,
-                                sbo_alignment_value == value, index_to_string(sbo_alignment_value),
-                                index_to_string(value));
+                handle_conflict("sbo_alignment", sbo_alignment, trait, sbo_alignment_value == value,
+                                index_to_string(sbo_alignment_value), index_to_string(value));
                 sbo_alignment = trait;
                 sbo_alignment_value = value;
             }
             if constexpr (requires { typename trait_type::allocator; }) {
                 constexpr auto value = dealias(^^typename trait_type::allocator);
-                handle_conflict(allocator_option, allocator_type, trait, allocator_value == value,
+                handle_conflict("allocator", allocator_type, trait, allocator_value == value,
                                 display_string_of(allocator_value), display_string_of(value));
                 allocator_type = trait;
                 allocator_value = value;
