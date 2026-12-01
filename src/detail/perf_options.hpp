@@ -16,42 +16,47 @@ template <typename VtableGenerator>
 struct options_data {
 private:
     struct found_options {
-        std::size_t sbo_size = default_perf_options{}.sbo_size;
-        std::size_t sbo_alignment = default_perf_options{}.sbo_alignment;
-        std::meta::info allocator = dealias(^^default_perf_options::allocator_type);
+        std::size_t sbo_size;
+        std::size_t sbo_alignment;
+        std::meta::info allocator;
     };
 
     consteval static found_options find_perf_options() {
-        found_options found{};
+        // The class each option came from. Unused by a duck with no traits.
+        [[maybe_unused]] auto sbo_size = ^^default_perf_options;
+        [[maybe_unused]] auto sbo_alignment = ^^default_perf_options;
+        [[maybe_unused]] auto allocator_type = ^^default_perf_options;
 
-        // The class each option came from, or null for the default.
-        std::meta::info sbo_size_source{};
-        std::meta::info sbo_alignment_source{};
-        std::meta::info allocator_source{};
+        auto sbo_size_value = default_perf_options{}.sbo_size;
+        auto sbo_alignment_value = default_perf_options{}.sbo_alignment;
+        auto allocator_value = dealias(^^default_perf_options::allocator_type);
+
+        constexpr static auto handle_conflict =
+            [](std::string_view option, std::meta::info prev, std::meta::info source,
+               bool same_value, std::string_view prev_value, std::string_view value) {
+                if (!same_value && prev != ^^default_perf_options) {
+                    option_conflict(option, prev, prev_value, source, value);
+                }
+            };
 
         template for (constexpr auto trait : VtableGenerator::traits) {
             for (const auto member : options_members_of(trait)) {
                 const auto& declared = extract<const options&>(member);
                 const auto source = parent_of(member);
                 if (declared.sbo_size) {
-                    if (sbo_size_source != std::meta::info{} &&
-                        found.sbo_size != *declared.sbo_size) {
-                        option_conflict("sbo_size", sbo_size_source,
-                                        index_to_string(found.sbo_size), source,
-                                        index_to_string(*declared.sbo_size));
-                    }
-                    found.sbo_size = *declared.sbo_size;
-                    sbo_size_source = source;
+                    handle_conflict(
+                        "sbo_size", sbo_size, source, sbo_size_value == *declared.sbo_size,
+                        index_to_string(sbo_size_value), index_to_string(*declared.sbo_size));
+                    sbo_size = source;
+                    sbo_size_value = *declared.sbo_size;
                 }
                 if (declared.sbo_alignment) {
-                    if (sbo_alignment_source != std::meta::info{} &&
-                        found.sbo_alignment != *declared.sbo_alignment) {
-                        option_conflict("sbo_alignment", sbo_alignment_source,
-                                        index_to_string(found.sbo_alignment), source,
-                                        index_to_string(*declared.sbo_alignment));
-                    }
-                    found.sbo_alignment = *declared.sbo_alignment;
-                    sbo_alignment_source = source;
+                    handle_conflict("sbo_alignment", sbo_alignment, source,
+                                    sbo_alignment_value == *declared.sbo_alignment,
+                                    index_to_string(sbo_alignment_value),
+                                    index_to_string(*declared.sbo_alignment));
+                    sbo_alignment = source;
+                    sbo_alignment_value = *declared.sbo_alignment;
                 }
             }
 
@@ -59,18 +64,17 @@ private:
             using trait_type = typename [:trait:];
             // clang-format on
             if constexpr (requires { typename trait_type::allocator_type; }) {
-                constexpr auto value = dealias(^^typename trait_type::allocator_type);
-                if (allocator_source != std::meta::info{} && found.allocator != value) {
-                    option_conflict("allocator_type", allocator_source,
-                                    display_string_of(found.allocator), trait,
-                                    display_string_of(value));
-                }
-                found.allocator = value;
-                allocator_source = trait;
+                constexpr auto alias = ^^typename trait_type::allocator_type;
+                constexpr auto value = dealias(alias);
+                handle_conflict("allocator_type", allocator_type, parent_of(alias),
+                                allocator_value == value, display_string_of(allocator_value),
+                                display_string_of(value));
+                allocator_type = parent_of(alias);
+                allocator_value = value;
             }
         }
 
-        return found;
+        return {sbo_size_value, sbo_alignment_value, allocator_value};
     }
 
     constexpr static auto found = find_perf_options();

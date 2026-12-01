@@ -6,6 +6,7 @@ set(compile_fail_tests
     data_member
     nonstatic_options
     option_conflict
+    two_options
     own_type_parameter
     base_member)
 

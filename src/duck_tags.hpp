@@ -370,10 +370,21 @@ consteval void check_trait_members(std::meta::info trait) {
         return;
     }
     constexpr static auto ctx = std::meta::access_context::unprivileged();
+    const auto report = [trait](std::meta::info member, std::string_view reason) {
+        display_error(std::string{"Trait '"} + display_string_of(trait) + "' member '" +
+                      display_string_of(member) + "': " + std::string{reason});
+    };
+
+    bool has_options = false;
     for (const auto member : members_of(trait, ctx)) {
         if (const auto reason = unsupported_reason(trait, member)) {
-            display_error(std::string{"Trait '"} + display_string_of(trait) + "' member '" +
-                          display_string_of(member) + "': " + std::string{*reason});
+            report(member, *reason);
+        }
+        if (is_variable(member) && remove_cv(type_of(member)) == ^^options) {
+            if (has_options) {
+                report(member, "a trait may declare only one rjk::options");
+            }
+            has_options = true;
         }
     }
     for (const auto base : bases_of(trait, ctx)) {
