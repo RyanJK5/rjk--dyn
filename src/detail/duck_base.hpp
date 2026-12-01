@@ -16,6 +16,10 @@ namespace rjk::detail {
 
 template <typename Derived, typename... Traits>
 class duck_base {
+    // First, so it runs before any trait member is used. In satisfies, the
+    // error would only make the constraint fail.
+    consteval { (check_trait_members(^^Traits), ...); }
+
 public:
 protected:
     using vtable_gen_t = vtable_generator<Traits...>;

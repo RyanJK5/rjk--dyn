@@ -1502,6 +1502,86 @@ consteval op_overload_kind op_kind_of(std::meta::info op_func) {
     return op_overload_kind::binary_lhs;
 }
 
+// Whether a function type takes C-style variadic arguments.
+template <typename>
+constexpr bool is_c_variadic = false;
+template <typename R, typename... Args>
+constexpr bool is_c_variadic<R(Args..., ...)> = true;
+template <typename R, typename... Args>
+constexpr bool is_c_variadic<R(Args..., ...) const> = true;
+template <typename R, typename... Args>
+constexpr bool is_c_variadic<R(Args..., ...) &> = true;
+template <typename R, typename... Args>
+constexpr bool is_c_variadic<R(Args..., ...) const&> = true;
+template <typename R, typename... Args>
+constexpr bool is_c_variadic<R(Args..., ...) &&> = true;
+template <typename R, typename... Args>
+constexpr bool is_c_variadic<R(Args..., ...) const&&> = true;
+template <typename R, typename... Args>
+constexpr bool is_c_variadic<R(Args..., ...) noexcept> = true;
+template <typename R, typename... Args>
+constexpr bool is_c_variadic<R(Args..., ...) const noexcept> = true;
+template <typename R, typename... Args>
+constexpr bool is_c_variadic<R(Args..., ...) & noexcept> = true;
+template <typename R, typename... Args>
+constexpr bool is_c_variadic<R(Args..., ...) const & noexcept> = true;
+template <typename R, typename... Args>
+constexpr bool is_c_variadic<R(Args..., ...) && noexcept> = true;
+template <typename R, typename... Args>
+constexpr bool is_c_variadic<R(Args..., ...) const && noexcept> = true;
+
+// Why a trait's own member can't be type-erased, if it can't.
+consteval std::optional<std::string_view> unsupported_reason(std::meta::info trait,
+                                                             std::meta::info member) {
+    constexpr static std::array options{std::string_view{"sbo_size"},
+                                        std::string_view{"sbo_alignment"},
+                                        std::string_view{"function_lookup"}};
+    if (is_function_template(member)) {
+        return "member function templates can't be type-erased";
+    }
+    if (is_nonstatic_data_member(member) || is_variable(member)) {
+        if (has_identifier(member) && std::ranges::contains(options, identifier_of(member))) {
+            return std::nullopt;
+        }
+        return "data members other than options aren't allowed";
+    }
+    if (!is_function(member) || !is_user_declared(member) || is_special_member_function(member)) {
+        return std::nullopt;
+    }
+    if (is_static_member(member)) {
+        return "static member functions can't be type-erased";
+    }
+    if (extract<bool>(substitute(^^is_c_variadic, {type_of(member)}))) {
+        return "C-style variadic functions can't be type-erased";
+    }
+    const auto self = remove_const(trait);
+    for (const auto param : parameters_of(member)) {
+        if (remove_cvref(type_of(param)) == self) {
+            return "a parameter of the trait's own type can't be type-erased";
+        }
+    }
+    return std::nullopt;
+}
+
+// Rejects the members of trait, and of its bases, that can't be type-erased.
+// like traits model any type, so they skip such members instead.
+consteval void check_trait_members(std::meta::info trait) {
+    trait = dealias(remove_const(trait));
+    if (extract<bool>(substitute(^^is_like, {trait}))) {
+        return;
+    }
+    constexpr static auto ctx = std::meta::access_context::unprivileged();
+    for (const auto member : members_of(trait, ctx)) {
+        if (const auto reason = unsupported_reason(trait, member)) {
+            display_error(std::string{"Trait '"} + display_string_of(trait) + "' member '" +
+                          display_string_of(member) + "': " + std::string{*reason});
+        }
+    }
+    for (const auto base : bases_of(trait, ctx)) {
+        check_trait_members(type_of(base));
+    }
+}
+
 consteval std::vector<std::meta::info> all_trait_members(std::meta::info trait) {
     trait = dealias(trait);
 
@@ -1513,6 +1593,10 @@ consteval std::vector<std::meta::info> all_trait_members(std::meta::info trait) 
 
     auto starting_list = using_like ? all_members_of(subject) : members_of(subject, ctx);
     auto ret = starting_list | std::views::filter([=](auto member) {
+                   // check_trait_members reports these; like skips them.
+                   if (unsupported_reason(subject, member)) {
+                       return false;
+                   }
                    if (!is_user_declared(member) && !is_user_provided(member)) {
                        return false;
                    }
@@ -2880,6 +2964,10 @@ namespace rjk::detail {
 
 template <typename Derived, typename... Traits>
 class duck_base {
+    // First, so it runs before any trait member is used. In satisfies, the
+    // error would only make the constraint fail.
+    consteval { (check_trait_members(^^Traits), ...); }
+
 public:
 protected:
     using vtable_gen_t = vtable_generator<Traits...>;

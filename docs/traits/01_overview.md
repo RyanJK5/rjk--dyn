@@ -24,11 +24,13 @@ be ignored.
 > Both trailing return and regular return syntax are accepted. For consistency,
 > this library uses trailing return types.
 
-According to the rules defined above, all of the following traits are ill-formed:
+Members that can't be type-erased are compile errors, so all of the following
+traits are ill-formed:
 
 ```c++
-struct TraitA { // Doesn't contain annotation
-    auto doSmth() -> void;
+struct TraitA {
+    template <typename T>
+    auto doSmth(T) -> void; // member function template
 };
 
 struct TraitB {
@@ -37,8 +39,16 @@ struct TraitB {
 
 struct TraitC {
     auto doSmth() -> void;
-    
-    int someMember; // non-member function
+
+    int someMember; // data member that isn't an option
+};
+
+struct TraitD {
+    auto doSmth(const char*, ...) -> void; // C-style variadic function
+};
+
+struct TraitE {
+    auto operator==(const TraitE&) const -> bool; // parameter of the trait's own type
 };
 ```
 
