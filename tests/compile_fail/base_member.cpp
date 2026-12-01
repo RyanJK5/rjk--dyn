@@ -1,3 +1,4 @@
+// error: Trait 'Base' member .*static member functions are not allowed
 #include "rjk/duck.hpp"
 
 struct Base {

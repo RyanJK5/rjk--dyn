@@ -1,18 +1,22 @@
-# Each file must fail to compile with the given message.
-set(RJK_DUCK_COMPILE_FAIL_TESTS
-    "member_template|member function templates are not allowed in a trait definition"
-    "static_member|static member functions are not allowed in a trait definition"
-    "c_variadic|C-style variadic functions are not allowed in a trait definition"
-    "data_member|data members other than options are not allowed in a trait definition"
-    "own_type_parameter|parameters of the trait's own type are not allowed in a trait definition"
-    "base_member|Trait 'Base' member .*static member functions are not allowed")
+# Each file must fail to compile with the message in its "// error: " line.
+set(compile_fail_tests
+    member_template
+    static_member
+    c_variadic
+    data_member
+    own_type_parameter
+    base_member)
 
-foreach(entry IN LISTS RJK_DUCK_COMPILE_FAIL_TESTS)
-    string(REPLACE "|" ";" parts "${entry}")
-    list(GET parts 0 name)
-    list(GET parts 1 message)
+foreach(name IN LISTS compile_fail_tests)
+    set(source ${CMAKE_CURRENT_SOURCE_DIR}/${name}.cpp)
+    # Re-run CMake when a file's expected message changes.
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${source})
+    file(STRINGS ${source} expected REGEX "^// error: " LIMIT_COUNT 1)
+    string(REPLACE "// error: " "" expected "${expected}")
+
     add_test(NAME compile_fail.${name}
-        COMMAND ${CMAKE_CXX_COMPILER} -std=c++26 -freflection -fsyntax-only
-            -I${PROJECT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/${name}.cpp)
-    set_tests_properties(compile_fail.${name} PROPERTIES PASS_REGULAR_EXPRESSION "${message}")
+        COMMAND ${CMAKE_CXX_COMPILER} $<TARGET_PROPERTY:rjk_duck,INTERFACE_COMPILE_OPTIONS>
+            -I${PROJECT_SOURCE_DIR}/include -fsyntax-only ${source}
+        COMMAND_EXPAND_LISTS)
+    set_tests_properties(compile_fail.${name} PROPERTIES PASS_REGULAR_EXPRESSION "${expected}")
 endforeach()

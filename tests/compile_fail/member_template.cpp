@@ -1,3 +1,4 @@
+// error: member function templates are not allowed in a trait definition
 #include "rjk/duck.hpp"
 
 struct Printable {

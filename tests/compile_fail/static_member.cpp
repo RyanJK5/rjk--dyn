@@ -1,3 +1,4 @@
+// error: static member functions are not allowed in a trait definition
 #include "rjk/duck.hpp"
 
 struct Makeable {

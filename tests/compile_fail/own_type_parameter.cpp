@@ -1,3 +1,4 @@
+// error: parameters of the trait's own type are not allowed in a trait definition
 #include "rjk/duck.hpp"
 
 struct Comparable {
