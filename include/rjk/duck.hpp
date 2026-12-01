@@ -1512,35 +1512,6 @@ consteval op_overload_kind op_kind_of(std::meta::info op_func) {
     return op_overload_kind::binary_lhs;
 }
 
-// Whether a function type takes C-style variadic arguments. P2996's
-// std::meta::has_ellipsis_parameter does this, but GCC doesn't provide it yet.
-template <typename>
-constexpr bool is_c_variadic = false;
-template <typename R, typename... Args>
-constexpr bool is_c_variadic<R(Args..., ...)> = true;
-template <typename R, typename... Args>
-constexpr bool is_c_variadic<R(Args..., ...) const> = true;
-template <typename R, typename... Args>
-constexpr bool is_c_variadic<R(Args..., ...) &> = true;
-template <typename R, typename... Args>
-constexpr bool is_c_variadic<R(Args..., ...) const&> = true;
-template <typename R, typename... Args>
-constexpr bool is_c_variadic<R(Args..., ...) &&> = true;
-template <typename R, typename... Args>
-constexpr bool is_c_variadic<R(Args..., ...) const&&> = true;
-template <typename R, typename... Args>
-constexpr bool is_c_variadic<R(Args..., ...) noexcept> = true;
-template <typename R, typename... Args>
-constexpr bool is_c_variadic<R(Args..., ...) const noexcept> = true;
-template <typename R, typename... Args>
-constexpr bool is_c_variadic<R(Args..., ...) & noexcept> = true;
-template <typename R, typename... Args>
-constexpr bool is_c_variadic<R(Args..., ...) const & noexcept> = true;
-template <typename R, typename... Args>
-constexpr bool is_c_variadic<R(Args..., ...) && noexcept> = true;
-template <typename R, typename... Args>
-constexpr bool is_c_variadic<R(Args..., ...) const && noexcept> = true;
-
 // Why a trait's own member isn't allowed in a trait definition, if it isn't.
 consteval std::optional<std::string_view> unsupported_reason(std::meta::info trait,
                                                              std::meta::info member) {
@@ -1559,7 +1530,7 @@ consteval std::optional<std::string_view> unsupported_reason(std::meta::info tra
     if (is_static_member(member)) {
         return "static member functions are not allowed in a trait definition";
     }
-    if (extract<bool>(substitute(^^is_c_variadic, {type_of(member)}))) {
+    if (is_vararg_function(member)) {
         return "C-style variadic functions are not allowed in a trait definition";
     }
     const auto self = remove_const(trait);
