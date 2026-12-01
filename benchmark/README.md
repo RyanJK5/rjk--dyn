@@ -2,6 +2,7 @@
 
 * [Dispatch Benchmark](#dispatch-benchmark)
 * [Lifetime Benchmark](#lifetime-benchmark)
+* [Heterogeneous Container Benchmark](#heterogeneous-container-benchmark)
 * [Assembly Comparison](#assembly-comparison)
 
 This document contains explanations and discussions of various benchmarks comparing
@@ -52,7 +53,9 @@ were too small to be explained by the generated code. For instance, `rjk::duck` 
 0.2 ns apart. At this scale, the results suggest the optimizer and the hardware are
 able to predict the behavior of each of the benchmarks, so this benchmark cannot
 distinguish between them. See the [assembly comparison](#assembly-comparison) for a
-closer look at dispatch. A more sophisticated benchmark is under development.
+closer look at dispatch, and the
+[heterogeneous container benchmark](#heterogeneous-container-benchmark) for dispatch
+that the hardware can't predict.
 
 # Lifetime Benchmark
 
@@ -82,6 +85,43 @@ direct heap allocation when using SBO. Objects that fit in the buffer were
 constructed and destroyed in roughly 1-2 ns, while objects that required
 allocation took roughly 6-10 ns, regardless of the type used. Beyond the size
 of each type's buffer, the differences between them were within noise.
+
+# Heterogeneous Container Benchmark
+
+Here we iterate a `std::vector` of type-erased objects, summing the result of one
+`const` member function on each. We compare `std::unique_ptr` to a virtual base,
+`rjk::duck` with and without `[[=rjk::direct]]`, AnyAny, and proxy. The vector holds
+four concrete types, built in a separate translation unit so the compiler can't see
+them.
+
+Each type is measured with:
+
+* 1,024 and 65,536 elements, so the data fits in the fastest caches or spills out of
+  them.
+* The four types either grouped together, or shuffled with a fixed seed, so the
+  indirect call is either almost always predicted or hard to predict.
+* Objects of 16 bytes, which fit in every type's small buffer, or 64 bytes, which fit
+  in none of them. `std::unique_ptr` allocates both.
+
+All source code is available in the [container](./container/) directory.
+
+### Discussion
+
+The order of the elements had the largest effect. With 65,536 shuffled elements, every
+type took roughly 8-13 ns per element, around five times longer than when grouped,
+and the differences between types were within noise. Misprediction costs the same no
+matter how the call is dispatched. Shuffling 1,024 elements cost less, likely because
+the hardware can learn a sequence that repeats on every pass.
+
+When the calls were predictable and the elements didn't fit in cache, storing objects
+in the buffer mattered. Small objects took roughly 1.5-2 ns per element with
+`rjk::duck`, AnyAny and proxy, while large objects, which they had to allocate, took
+roughly 1.5-2.5 times as long. With 1,024 elements, object size made no measurable
+difference.
+
+The objects are allocated in order, so heap-allocated objects are likely laid out
+contiguously. This is the best case for pointer chasing, and a long-lived container
+with scattered allocations will likely see a larger difference.
 
 # Assembly Comparison
 
