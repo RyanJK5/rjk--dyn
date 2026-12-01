@@ -1518,13 +1518,22 @@ consteval std::optional<std::string_view> unsupported_reason(std::meta::info tra
     if (is_function_template(member)) {
         return "member function templates are not allowed in a trait definition";
     }
-    if (is_nonstatic_data_member(member) || is_variable(member)) {
-        if (has_identifier(member) && std::ranges::contains(option_names, identifier_of(member))) {
+    // Static data members are reflected as variables.
+    const bool is_data_member = is_nonstatic_data_member(member) || is_variable(member);
+    if (is_data_member) {
+        const bool is_option =
+            has_identifier(member) && std::ranges::contains(option_names, identifier_of(member));
+        if (is_option) {
             return std::nullopt;
         }
         return "data members other than options are not allowed in a trait definition";
     }
-    if (!is_function(member) || !is_user_declared(member) || is_special_member_function(member)) {
+
+    // Implicit members, and special members like copyable's copy constructor,
+    // aren't part of the interface.
+    const bool is_declared_function =
+        is_function(member) && is_user_declared(member) && !is_special_member_function(member);
+    if (!is_declared_function) {
         return std::nullopt;
     }
     if (is_static_member(member)) {
@@ -1533,11 +1542,13 @@ consteval std::optional<std::string_view> unsupported_reason(std::meta::info tra
     if (is_vararg_function(member)) {
         return "C-style variadic functions are not allowed in a trait definition";
     }
-    const auto self = remove_const(trait);
-    for (const auto param : parameters_of(member)) {
-        if (remove_cvref(type_of(param)) == self) {
-            return "parameters of the trait's own type are not allowed in a trait definition";
-        }
+
+    const bool takes_own_type =
+        std::ranges::any_of(parameters_of(member), [trait](std::meta::info param) {
+            return remove_cvref(type_of(param)) == remove_const(trait);
+        });
+    if (takes_own_type) {
+        return "parameters of the trait's own type are not allowed in a trait definition";
     }
     return std::nullopt;
 }
