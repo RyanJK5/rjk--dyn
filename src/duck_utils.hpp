@@ -5,6 +5,9 @@
 #include "detail/flag_enum.hpp"
 #include "detail/flag.hpp"
 
+#include <cstddef>
+#include <optional>
+
 namespace rjk {
 
 namespace detail {
@@ -125,6 +128,15 @@ enum struct [[=detail::flag_enum]] lookup_rule {
     // clang-format on
     none = 0,
     strict = 1
+};
+
+// Options a trait sets for the ducks it's used in, declared as a static
+// constexpr member of the trait under any name. An unset option doesn't
+// conflict with another trait's.
+struct options {
+    std::optional<std::size_t> sbo_size{};
+    std::optional<std::size_t> sbo_alignment{};
+    std::optional<lookup_rule> function_lookup{};
 };
 
 } // namespace rjk

@@ -96,20 +96,24 @@ on the heap.
 By default, `sbo_size` is the size of three pointers (typically 24 bytes)
 and `sbo_alignment` is `alignof(void*)`. In some cases, you may want
 to change these to store larger types without allocation, or to support types
-with custom alignments. This can be accomplished by declaring them in any trait.
-An `allocator` type sets the allocator used for objects in a `duck`.
+with custom alignments. This can be accomplished with a `static constexpr`
+`rjk::options` member in any trait. An `allocator_type` sets the allocator used
+for objects in a `duck`.
 
 ```c++
 struct MyOpts {
-    std::size_t sbo_size = 32; // Larger size
-    std::size_t sbo_alignment = 64; // Larger alignment
-    using allocator = MyAllocator<std::byte>;
+    static constexpr rjk::options options{
+        .sbo_size = 32,      // Larger size
+        .sbo_alignment = 64, // Larger alignment
+    };
+    using allocator_type = MyAllocator<std::byte>;
 };
 
 rjk::duck<MyOpts, ...> d{...};
 ```
 
-Several traits may set the same option, but different values are a compile error.
+Options left out keep their defaults. Several traits may set the same option,
+but different values are a compile error.
 
 A useful pattern is to tie the performance options to a trait via inheritance,
 so as not to leak implementation details throughout code.

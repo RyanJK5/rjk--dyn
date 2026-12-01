@@ -694,7 +694,7 @@ static_assert(!rjk::satisfies<TwoViableTemplates, PtrAddPolicy>);
 
 // Strict lookup only matches exact signatures, which templates don't have.
 struct StrictAddPolicy {
-    rjk::lookup_rule function_lookup = rjk::lookup_rule::strict;
+    static constexpr rjk::options options{.function_lookup = rjk::lookup_rule::strict};
     auto add(int) -> int;
 };
 struct ExactAdder {

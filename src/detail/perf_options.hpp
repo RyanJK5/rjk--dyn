@@ -9,73 +9,78 @@ struct default_perf_options {
     std::size_t sbo_size = sizeof(void*) * 3UZ;
     std::size_t sbo_alignment = alignof(void*);
 
-    using allocator = std::allocator<std::byte>;
+    using allocator_type = std::allocator<std::byte>;
 };
 
 template <typename VtableGenerator>
 struct options_data {
-    constexpr static auto ctx = std::meta::access_context::unprivileged();
+private:
+    struct found_options {
+        std::size_t sbo_size = default_perf_options{}.sbo_size;
+        std::size_t sbo_alignment = default_perf_options{}.sbo_alignment;
+        std::meta::info allocator = dealias(^^default_perf_options::allocator_type);
+    };
 
-    consteval static auto find_perf_options() {
-        auto sbo_size = ^^default_perf_options;
-        auto sbo_alignment = ^^default_perf_options;
-        auto allocator_type = ^^default_perf_options;
+    consteval static found_options find_perf_options() {
+        found_options found{};
 
-        auto sbo_size_value = default_perf_options{}.sbo_size;
-        auto sbo_alignment_value = default_perf_options{}.sbo_alignment;
-        auto allocator_value = dealias(^^default_perf_options::allocator);
-
-        // Traits are shown without const, since the const versions of a duck's
-        // tables read the same options.
-        constexpr static auto handle_conflict =
-            [](std::string_view option, std::meta::info prev, std::meta::info trait,
-               bool same_value, std::string_view prev_value, std::string_view value) {
-                if (!same_value && prev != ^^default_perf_options) {
-                    display_error(std::string{option} + " is " + prev_value + " in '" +
-                                  display_string_of(remove_const(prev)) + "' but " + value +
-                                  " in '" + display_string_of(remove_const(trait)) + "'");
-                }
-            };
+        // The class each option came from, or null for the default.
+        std::meta::info sbo_size_source{};
+        std::meta::info sbo_alignment_source{};
+        std::meta::info allocator_source{};
 
         template for (constexpr auto trait : VtableGenerator::traits) {
+            for (const auto member : options_members_of(trait)) {
+                const auto& declared = extract<const options&>(member);
+                const auto source = parent_of(member);
+                if (declared.sbo_size) {
+                    if (sbo_size_source != std::meta::info{} &&
+                        found.sbo_size != *declared.sbo_size) {
+                        option_conflict("sbo_size", sbo_size_source,
+                                        index_to_string(found.sbo_size), source,
+                                        index_to_string(*declared.sbo_size));
+                    }
+                    found.sbo_size = *declared.sbo_size;
+                    sbo_size_source = source;
+                }
+                if (declared.sbo_alignment) {
+                    if (sbo_alignment_source != std::meta::info{} &&
+                        found.sbo_alignment != *declared.sbo_alignment) {
+                        option_conflict("sbo_alignment", sbo_alignment_source,
+                                        index_to_string(found.sbo_alignment), source,
+                                        index_to_string(*declared.sbo_alignment));
+                    }
+                    found.sbo_alignment = *declared.sbo_alignment;
+                    sbo_alignment_source = source;
+                }
+            }
+
             // clang-format off
             using trait_type = typename [:trait:];
             // clang-format on
-            if constexpr (requires(trait_type t) { t.sbo_size; }) {
-                constexpr auto value = trait_type{}.sbo_size;
-                handle_conflict("sbo_size", sbo_size, trait, sbo_size_value == value,
-                                index_to_string(sbo_size_value), index_to_string(value));
-                sbo_size = trait;
-                sbo_size_value = value;
-            }
-            if constexpr (requires(trait_type t) { t.sbo_alignment; }) {
-                constexpr auto value = trait_type{}.sbo_alignment;
-                handle_conflict("sbo_alignment", sbo_alignment, trait, sbo_alignment_value == value,
-                                index_to_string(sbo_alignment_value), index_to_string(value));
-                sbo_alignment = trait;
-                sbo_alignment_value = value;
-            }
-            if constexpr (requires { typename trait_type::allocator; }) {
-                constexpr auto value = dealias(^^typename trait_type::allocator);
-                handle_conflict("allocator", allocator_type, trait, allocator_value == value,
-                                display_string_of(allocator_value), display_string_of(value));
-                allocator_type = trait;
-                allocator_value = value;
+            if constexpr (requires { typename trait_type::allocator_type; }) {
+                constexpr auto value = dealias(^^typename trait_type::allocator_type);
+                if (allocator_source != std::meta::info{} && found.allocator != value) {
+                    option_conflict("allocator_type", allocator_source,
+                                    display_string_of(found.allocator), trait,
+                                    display_string_of(value));
+                }
+                found.allocator = value;
+                allocator_source = trait;
             }
         }
 
-        return std::array{sbo_size, sbo_alignment, allocator_type};
+        return found;
     }
 
-    constexpr static auto options = find_perf_options();
+    constexpr static auto found = find_perf_options();
 
 public:
+    constexpr static std::size_t sbo_size = found.sbo_size;
+    constexpr static std::size_t sbo_alignment = found.sbo_alignment;
+
     // clang-format off
-    constexpr static auto sbo_size = typename [:options[0UZ]:]{}.sbo_size;
-
-    constexpr static auto sbo_alignment = typename [:options[1UZ]:]{}.sbo_alignment;
-
-    using allocator = typename [:options[2UZ]:]::allocator;
+    using allocator = [:found.allocator:];
     // clang-format on
 };
 

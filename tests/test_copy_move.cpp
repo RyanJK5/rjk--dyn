@@ -142,15 +142,15 @@ TEST(DuckStorage, DefaultBufferHoldsThreePointers) {
 
 // Performance options can be set by any trait, including through a base class.
 struct BigBuffer {
-    std::size_t sbo_size = 64;
+    static constexpr rjk::options options{.sbo_size = 64};
 };
 
 struct SameBigBuffer {
-    std::size_t sbo_size = 64;
+    static constexpr rjk::options options{.sbo_size = 64};
 };
 
 struct Aligned16 {
-    std::size_t sbo_alignment = 16;
+    static constexpr rjk::options options{.sbo_alignment = 16};
 };
 
 struct NamedWithBigBuffer : BigBuffer, rjk::rtti {

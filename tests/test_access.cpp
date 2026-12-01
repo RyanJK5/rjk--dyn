@@ -21,10 +21,8 @@ struct Beta {
     auto name() const -> std::string { return "beta"; }
 };
 
-// clang-format off
 struct NamedPerf {
-    // clang-format on
-    std::size_t sbo_size = 0;
+    static constexpr rjk::options options{.sbo_size = 0};
 };
 
 using NamedDuck = rjk::duck<Named, rjk::rtti>;

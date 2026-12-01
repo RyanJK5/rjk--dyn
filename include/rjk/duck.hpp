@@ -750,6 +750,9 @@ consteval bool is_flag_set(std::meta::info entity, Flag) {
 
 /*** End of inlined file: flag.hpp ***/
 
+#include <cstddef>
+#include <optional>
+
 namespace rjk {
 
 namespace detail {
@@ -870,6 +873,15 @@ enum struct [[=detail::flag_enum]] lookup_rule {
     // clang-format on
     none = 0,
     strict = 1
+};
+
+// Options a trait sets for the ducks it's used in, declared as a static
+// constexpr member of the trait under any name. An unset option doesn't
+// conflict with another trait's.
+struct options {
+    std::optional<std::size_t> sbo_size{};
+    std::optional<std::size_t> sbo_alignment{};
+    std::optional<lookup_rule> function_lookup{};
 };
 
 } // namespace rjk
@@ -1361,17 +1373,51 @@ consteval bool is_strictly_compatible(std::meta::info member, std::meta::info si
     return same_params && same_qualifiers && same_returns && same_noexcept;
 }
 
-template <typename Trait>
-constexpr inline auto function_lookup_rule_for = [] consteval {
-    constexpr static auto has_lookup_rule = requires(Trait t) {
-        { t.function_lookup } -> std::convertible_to<lookup_rule>;
-    };
-    if constexpr (has_lookup_rule) {
-        return Trait{}.function_lookup;
-    } else {
-        return lookup_rule::none;
+// The static constexpr rjk::options members of trait and its bases.
+consteval std::vector<std::meta::info> options_members_of(std::meta::info trait) {
+    trait = dealias(remove_const(trait));
+    constexpr static auto ctx = std::meta::access_context::unprivileged();
+
+    auto ret = members_of(trait, ctx) | std::views::filter([](std::meta::info member) {
+                   return is_variable(member) && is_const(type_of(member)) &&
+                          remove_cv(type_of(member)) == ^^options;
+               }) |
+               std::ranges::to<std::vector>();
+    for (const auto base : bases_of(trait, ctx)) {
+        ret.append_range(options_members_of(type_of(base)));
     }
-}();
+    return ret;
+}
+
+// Reports an option set to different values by two classes. The classes are
+// shown without const, since the const versions of a duck's tables read the
+// same options.
+consteval void option_conflict(std::string_view option, std::meta::info prev_source,
+                               std::string_view prev_value, std::meta::info source,
+                               std::string_view value) {
+    display_error(std::string{option} + " is " + prev_value + " in '" +
+                  display_string_of(remove_const(prev_source)) + "' but " + value + " in '" +
+                  display_string_of(remove_const(source)) + "'");
+}
+
+// The lookup rule trait's options set, or lookup_rule::none.
+consteval lookup_rule function_lookup_rule_for(std::meta::info trait) {
+    std::optional<lookup_rule> rule{};
+    std::meta::info source{};
+    for (const auto member : options_members_of(trait)) {
+        const auto declared = extract<const options&>(member).function_lookup;
+        if (!declared) {
+            continue;
+        }
+        if (rule && *rule != *declared) {
+            option_conflict("function_lookup", source, enum_to_string(*rule), parent_of(member),
+                            enum_to_string(*declared));
+        }
+        rule = declared;
+        source = parent_of(member);
+    }
+    return rule.value_or(lookup_rule::none);
+}
 
 // Whether a call's return type satisfies the trait member `sig`: accepted, or
 // only compatible under lookup_rule::strict, and for a noexcept member,
@@ -1427,7 +1473,7 @@ consteval std::optional<std::meta::info> find_impl_specialization(std::meta::inf
                                                                   std::meta::info trait,
                                                                   std::string_view member_name,
                                                                   std::meta::info full_sig) {
-    const auto rule = extract<lookup_rule>(substitute(^^function_lookup_rule_for, {trait}));
+    const auto rule = function_lookup_rule_for(trait);
     const member_info info{.identifier = fixed_string{member_name},
                            .param_count = parameters_of(full_sig).size()};
     const auto self = self_type_for(full_sig, type);
@@ -1469,7 +1515,7 @@ consteval bool matches_function(std::meta::info type, std::meta::info trait,
     const member_info info{.identifier = fixed_string{identifier_of(member)},
                            .param_count = parameters_of(member).size()};
 
-    const auto rule = extract<lookup_rule>(substitute(^^function_lookup_rule_for, {trait}));
+    const auto rule = function_lookup_rule_for(trait);
     const bool has_interface = has_member(info, type, type_of(member), rule);
 
     if (has_interface) {
@@ -1507,6 +1553,18 @@ consteval std::optional<std::string_view> unsupported_reason(std::meta::info tra
                                                              std::meta::info member) {
     if (is_function_template(member)) {
         return "member function templates are not allowed in a trait definition";
+    }
+
+    // Static data members are reflected as variables.
+    const bool is_data_member = is_nonstatic_data_member(member) || is_variable(member);
+    if (is_data_member) {
+        if (remove_cv(type_of(member)) != ^^options) {
+            return "data members other than rjk::options are not allowed in a trait definition";
+        }
+        if (!is_variable(member) || !is_const(type_of(member))) {
+            return "rjk::options must be declared static constexpr";
+        }
+        return std::nullopt;
     }
 
     // Implicit members, and special members like copyable's copy constructor,
@@ -1578,10 +1636,6 @@ consteval std::vector<std::meta::info> all_trait_members(std::meta::info trait) 
                    }
                    if (is_operator_function(member)) {
                        return true;
-                   }
-                   if ((is_nonstatic_data_member(member) || is_static_member(member)) &&
-                       (type_of(member) == ^^lookup_rule)) {
-                       return identifier_of(member) == "function_lookup";
                    }
                    if (!using_like) {
                        display_error(std::string{"Trait '"} + display_string_of(trait) +
@@ -1964,73 +2018,78 @@ struct default_perf_options {
     std::size_t sbo_size = sizeof(void*) * 3UZ;
     std::size_t sbo_alignment = alignof(void*);
 
-    using allocator = std::allocator<std::byte>;
+    using allocator_type = std::allocator<std::byte>;
 };
 
 template <typename VtableGenerator>
 struct options_data {
-    constexpr static auto ctx = std::meta::access_context::unprivileged();
+private:
+    struct found_options {
+        std::size_t sbo_size = default_perf_options{}.sbo_size;
+        std::size_t sbo_alignment = default_perf_options{}.sbo_alignment;
+        std::meta::info allocator = dealias(^^default_perf_options::allocator_type);
+    };
 
-    consteval static auto find_perf_options() {
-        auto sbo_size = ^^default_perf_options;
-        auto sbo_alignment = ^^default_perf_options;
-        auto allocator_type = ^^default_perf_options;
+    consteval static found_options find_perf_options() {
+        found_options found{};
 
-        auto sbo_size_value = default_perf_options{}.sbo_size;
-        auto sbo_alignment_value = default_perf_options{}.sbo_alignment;
-        auto allocator_value = dealias(^^default_perf_options::allocator);
-
-        // Traits are shown without const, since the const versions of a duck's
-        // tables read the same options.
-        constexpr static auto handle_conflict =
-            [](std::string_view option, std::meta::info prev, std::meta::info trait,
-               bool same_value, std::string_view prev_value, std::string_view value) {
-                if (!same_value && prev != ^^default_perf_options) {
-                    display_error(std::string{option} + " is " + prev_value + " in '" +
-                                  display_string_of(remove_const(prev)) + "' but " + value +
-                                  " in '" + display_string_of(remove_const(trait)) + "'");
-                }
-            };
+        // The class each option came from, or null for the default.
+        std::meta::info sbo_size_source{};
+        std::meta::info sbo_alignment_source{};
+        std::meta::info allocator_source{};
 
         template for (constexpr auto trait : VtableGenerator::traits) {
+            for (const auto member : options_members_of(trait)) {
+                const auto& declared = extract<const options&>(member);
+                const auto source = parent_of(member);
+                if (declared.sbo_size) {
+                    if (sbo_size_source != std::meta::info{} &&
+                        found.sbo_size != *declared.sbo_size) {
+                        option_conflict("sbo_size", sbo_size_source,
+                                        index_to_string(found.sbo_size), source,
+                                        index_to_string(*declared.sbo_size));
+                    }
+                    found.sbo_size = *declared.sbo_size;
+                    sbo_size_source = source;
+                }
+                if (declared.sbo_alignment) {
+                    if (sbo_alignment_source != std::meta::info{} &&
+                        found.sbo_alignment != *declared.sbo_alignment) {
+                        option_conflict("sbo_alignment", sbo_alignment_source,
+                                        index_to_string(found.sbo_alignment), source,
+                                        index_to_string(*declared.sbo_alignment));
+                    }
+                    found.sbo_alignment = *declared.sbo_alignment;
+                    sbo_alignment_source = source;
+                }
+            }
+
             // clang-format off
             using trait_type = typename [:trait:];
             // clang-format on
-            if constexpr (requires(trait_type t) { t.sbo_size; }) {
-                constexpr auto value = trait_type{}.sbo_size;
-                handle_conflict("sbo_size", sbo_size, trait, sbo_size_value == value,
-                                index_to_string(sbo_size_value), index_to_string(value));
-                sbo_size = trait;
-                sbo_size_value = value;
-            }
-            if constexpr (requires(trait_type t) { t.sbo_alignment; }) {
-                constexpr auto value = trait_type{}.sbo_alignment;
-                handle_conflict("sbo_alignment", sbo_alignment, trait, sbo_alignment_value == value,
-                                index_to_string(sbo_alignment_value), index_to_string(value));
-                sbo_alignment = trait;
-                sbo_alignment_value = value;
-            }
-            if constexpr (requires { typename trait_type::allocator; }) {
-                constexpr auto value = dealias(^^typename trait_type::allocator);
-                handle_conflict("allocator", allocator_type, trait, allocator_value == value,
-                                display_string_of(allocator_value), display_string_of(value));
-                allocator_type = trait;
-                allocator_value = value;
+            if constexpr (requires { typename trait_type::allocator_type; }) {
+                constexpr auto value = dealias(^^typename trait_type::allocator_type);
+                if (allocator_source != std::meta::info{} && found.allocator != value) {
+                    option_conflict("allocator_type", allocator_source,
+                                    display_string_of(found.allocator), trait,
+                                    display_string_of(value));
+                }
+                found.allocator = value;
+                allocator_source = trait;
             }
         }
 
-        return std::array{sbo_size, sbo_alignment, allocator_type};
+        return found;
     }
 
-    constexpr static auto options = find_perf_options();
+    constexpr static auto found = find_perf_options();
 
 public:
+    constexpr static std::size_t sbo_size = found.sbo_size;
+    constexpr static std::size_t sbo_alignment = found.sbo_alignment;
+
     // clang-format off
-    constexpr static auto sbo_size = typename [:options[0UZ]:]{}.sbo_size;
-
-    constexpr static auto sbo_alignment = typename [:options[1UZ]:]{}.sbo_alignment;
-
-    using allocator = typename [:options[2UZ]:]::allocator;
+    using allocator = [:found.allocator:];
     // clang-format on
 };
 

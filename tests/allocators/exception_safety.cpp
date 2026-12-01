@@ -56,7 +56,7 @@ using ThrowingAlloc = ThrowingTestAlloc<std::byte>;
 // clang-format off
 struct Throwing {
     // clang-format on
-    using allocator = ThrowingAlloc;
+    using allocator_type = ThrowingAlloc;
 };
 
 TEST(AllocatorExceptionSafety, FailedAllocationDuringConstructionThrowsAndLeaksNothing) {
@@ -124,7 +124,7 @@ TEST(AllocatorExceptionSafety, FailedAllocationDuringEmplaceThrowsAndLeaksNothin
 // the buffer, so a throwing allocate has to reach the caller's catch.
 template <bool Noexcept>
 struct GetWithAlloc {
-    using allocator = ConstexprAlloc<std::byte, Noexcept>;
+    using allocator_type = ConstexprAlloc<std::byte, Noexcept>;
     auto get() const -> int;
 };
 

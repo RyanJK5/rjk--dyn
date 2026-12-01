@@ -144,17 +144,51 @@ consteval bool is_strictly_compatible(std::meta::info member, std::meta::info si
     return same_params && same_qualifiers && same_returns && same_noexcept;
 }
 
-template <typename Trait>
-constexpr inline auto function_lookup_rule_for = [] consteval {
-    constexpr static auto has_lookup_rule = requires(Trait t) {
-        { t.function_lookup } -> std::convertible_to<lookup_rule>;
-    };
-    if constexpr (has_lookup_rule) {
-        return Trait{}.function_lookup;
-    } else {
-        return lookup_rule::none;
+// The static constexpr rjk::options members of trait and its bases.
+consteval std::vector<std::meta::info> options_members_of(std::meta::info trait) {
+    trait = dealias(remove_const(trait));
+    constexpr static auto ctx = std::meta::access_context::unprivileged();
+
+    auto ret = members_of(trait, ctx) | std::views::filter([](std::meta::info member) {
+                   return is_variable(member) && is_const(type_of(member)) &&
+                          remove_cv(type_of(member)) == ^^options;
+               }) |
+               std::ranges::to<std::vector>();
+    for (const auto base : bases_of(trait, ctx)) {
+        ret.append_range(options_members_of(type_of(base)));
     }
-}();
+    return ret;
+}
+
+// Reports an option set to different values by two classes. The classes are
+// shown without const, since the const versions of a duck's tables read the
+// same options.
+consteval void option_conflict(std::string_view option, std::meta::info prev_source,
+                               std::string_view prev_value, std::meta::info source,
+                               std::string_view value) {
+    display_error(std::string{option} + " is " + prev_value + " in '" +
+                  display_string_of(remove_const(prev_source)) + "' but " + value + " in '" +
+                  display_string_of(remove_const(source)) + "'");
+}
+
+// The lookup rule trait's options set, or lookup_rule::none.
+consteval lookup_rule function_lookup_rule_for(std::meta::info trait) {
+    std::optional<lookup_rule> rule{};
+    std::meta::info source{};
+    for (const auto member : options_members_of(trait)) {
+        const auto declared = extract<const options&>(member).function_lookup;
+        if (!declared) {
+            continue;
+        }
+        if (rule && *rule != *declared) {
+            option_conflict("function_lookup", source, enum_to_string(*rule), parent_of(member),
+                            enum_to_string(*declared));
+        }
+        rule = declared;
+        source = parent_of(member);
+    }
+    return rule.value_or(lookup_rule::none);
+}
 
 // Whether a call's return type satisfies the trait member `sig`: accepted, or
 // only compatible under lookup_rule::strict, and for a noexcept member,
@@ -210,7 +244,7 @@ consteval std::optional<std::meta::info> find_impl_specialization(std::meta::inf
                                                                   std::meta::info trait,
                                                                   std::string_view member_name,
                                                                   std::meta::info full_sig) {
-    const auto rule = extract<lookup_rule>(substitute(^^function_lookup_rule_for, {trait}));
+    const auto rule = function_lookup_rule_for(trait);
     const member_info info{.identifier = fixed_string{member_name},
                            .param_count = parameters_of(full_sig).size()};
     const auto self = self_type_for(full_sig, type);
@@ -252,7 +286,7 @@ consteval bool matches_function(std::meta::info type, std::meta::info trait,
     const member_info info{.identifier = fixed_string{identifier_of(member)},
                            .param_count = parameters_of(member).size()};
 
-    const auto rule = extract<lookup_rule>(substitute(^^function_lookup_rule_for, {trait}));
+    const auto rule = function_lookup_rule_for(trait);
     const bool has_interface = has_member(info, type, type_of(member), rule);
 
     if (has_interface) {
@@ -290,6 +324,18 @@ consteval std::optional<std::string_view> unsupported_reason(std::meta::info tra
                                                              std::meta::info member) {
     if (is_function_template(member)) {
         return "member function templates are not allowed in a trait definition";
+    }
+
+    // Static data members are reflected as variables.
+    const bool is_data_member = is_nonstatic_data_member(member) || is_variable(member);
+    if (is_data_member) {
+        if (remove_cv(type_of(member)) != ^^options) {
+            return "data members other than rjk::options are not allowed in a trait definition";
+        }
+        if (!is_variable(member) || !is_const(type_of(member))) {
+            return "rjk::options must be declared static constexpr";
+        }
+        return std::nullopt;
     }
 
     // Implicit members, and special members like copyable's copy constructor,
@@ -361,10 +407,6 @@ consteval std::vector<std::meta::info> all_trait_members(std::meta::info trait) 
                    }
                    if (is_operator_function(member)) {
                        return true;
-                   }
-                   if ((is_nonstatic_data_member(member) || is_static_member(member)) &&
-                       (type_of(member) == ^^lookup_rule)) {
-                       return identifier_of(member) == "function_lookup";
                    }
                    if (!using_like) {
                        display_error(std::string{"Trait '"} + display_string_of(trait) +

@@ -55,7 +55,7 @@ using SocccAlloc = SocccTestAlloc<std::byte>;
 // clang-format off
 struct Soccc {
     // clang-format on
-    using allocator = SocccAlloc;
+    using allocator_type = SocccAlloc;
 };
 
 TEST(DuckAllocatorSoccc, PlainCopyUsesSelectOnContainerCopyConstruction) {

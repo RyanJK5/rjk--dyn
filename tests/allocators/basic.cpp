@@ -49,7 +49,7 @@ struct ConstructCountingAlloc {
 // clang-format off
 struct ConstructCounting {
     // clang-format on
-    using allocator = ConstructCountingAlloc<std::byte>;
+    using allocator_type = ConstructCountingAlloc<std::byte>;
 };
 
 // An allocator whose construct names the constructor in its exception
@@ -78,7 +78,7 @@ struct ExactNoexceptAlloc {
 // clang-format off
 struct ExactNoexcept {
     // clang-format on
-    using allocator = ExactNoexceptAlloc<std::byte>;
+    using allocator_type = ExactNoexceptAlloc<std::byte>;
 };
 
 struct Gettable {
