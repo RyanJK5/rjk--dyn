@@ -90,15 +90,15 @@ of each type's buffer, the differences between them were within noise.
 
 Here we iterate a `std::vector` of type-erased objects, summing the result of one
 `const` member function on each. We compare `std::unique_ptr` to a virtual base,
-`rjk::duck` with and without `[[=rjk::direct]]`, AnyAny, and proxy. The vector holds
-four concrete types, built in a separate translation unit so the compiler can't see
-them.
+`rjk::duck`, AnyAny, and proxy. The concrete types are built in a separate translation
+unit so the compiler can't see them.
 
 Each type is measured with:
 
+* 1, 2, 4, 16 and 64 distinct concrete types in the vector, spread evenly.
 * 1,024 and 65,536 elements, so the data fits in the fastest caches or spills out of
   them.
-* The four types either grouped together, or shuffled with a fixed seed, so the
+* The concrete types either grouped together, or shuffled with a fixed seed, so the
   indirect call is either almost always predicted or hard to predict.
 * Objects of 16 bytes, which fit in every type's small buffer, or 64 bytes, which fit
   in none of them. `std::unique_ptr` allocates both.
@@ -107,17 +107,28 @@ All source code is available in the [container](./container/) directory.
 
 ### Discussion
 
-The order of the elements had the largest effect. With 65,536 shuffled elements, every
-type took roughly 8-13 ns per element, around five times longer than when grouped,
-and the differences between types were within noise. Misprediction costs the same no
-matter how the call is dispatched. Shuffling 1,024 elements cost less, likely because
-the hardware can learn a sequence that repeats on every pass.
+How many concrete types the vector held, and in what order, had the largest effect.
+Grouped elements took roughly 2-3 ns per element when they fit in the buffer, no
+matter how many types there were. With 65,536 shuffled elements, the cost grew with
+the number of types, from roughly 6-10 ns per element with two types to roughly
+10-18 ns with 64, as fewer calls could be predicted. A container that holds only a
+few types, or keeps them sorted, will dispatch far faster than one that mixes many.
+
+With 1,024 shuffled elements, the cost did not grow steadily. Four types were
+consistently about twice as fast as two or sixteen, likely because the hardware can
+partially learn a sequence that repeats on every pass. Explaining this would need
+hardware performance counters.
 
 When the calls were predictable and the elements didn't fit in cache, storing objects
-in the buffer mattered. Small objects took roughly 1.5-2 ns per element with
-`rjk::duck`, AnyAny and proxy, while large objects, which they had to allocate, took
-roughly 1.5-2.5 times as long. With 1,024 elements, object size made no measurable
-difference.
+in the buffer mattered. Small objects took roughly 2 ns per element with `rjk::duck`,
+AnyAny and proxy, while large objects, which they had to allocate, took roughly
+1.5-2.5 times as long. With 1,024 elements, object size made no measurable difference.
+
+Some differences between libraries were consistent across runs. With 65,536 shuffled
+elements, proxy was roughly 1.5 times faster than `std::unique_ptr`, with `rjk::duck`
+and AnyAny in between. With large, grouped objects, `std::unique_ptr` was faster than
+the type-erased containers. These differences would also need hardware performance
+counters to explain, so this benchmark should not be read as ranking the libraries.
 
 The objects are allocated in order, so heap-allocated objects are likely laid out
 contiguously. This is the best case for pointer chasing, and a long-lived container

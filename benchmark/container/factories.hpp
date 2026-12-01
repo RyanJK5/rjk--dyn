@@ -16,21 +16,16 @@ namespace rjk_bench {
 // fits in a type's small buffer.
 enum class Footprint : bool { Small, Large };
 
-// Each kind is a distinct concrete type with its own getData.
-constexpr int KindCount = 4;
+// Each kind in [0, MaxKinds) is a distinct concrete type with its own getData.
+constexpr int MaxKinds = 64;
 
 // Duck
-template <bool Direct = false>
 struct Counter {
-    [[=rjk::direct(Direct)]]
     auto getData() const -> int;
 };
 
-using DuckCounter = rjk::duck<Counter<>>;
+using DuckCounter = rjk::duck<Counter>;
 auto MakeDuckCounter(int kind, Footprint footprint, int initial) -> DuckCounter;
-
-using DirectDuckCounter = rjk::duck<Counter<true>>;
-auto MakeDirectDuckCounter(int kind, Footprint footprint, int initial) -> DirectDuckCounter;
 
 // Virtual function
 struct ICounter {
