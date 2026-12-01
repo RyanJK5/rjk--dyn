@@ -232,6 +232,16 @@ struct ReturnsCharPtr {
 };
 static_assert(!rjk::satisfies<ReturnsCharPtr, NoexceptStringable>);
 
+// Type aliases and virtual functions are allowed in a trait. Members that
+// aren't are compile errors, tested in compile_fail/.
+struct AllowedMembers {
+    using value_type = int;
+    virtual auto foo() -> value_type;
+};
+
+static_assert(rjk::satisfies<HasFoo, AllowedMembers>);
+static_assert(std::constructible_from<rjk::duck<AllowedMembers>, HasFoo>);
+
 // ---------------------------------------------------------------------------
 // Return types
 // ---------------------------------------------------------------------------

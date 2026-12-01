@@ -170,5 +170,24 @@ TEST(LikeTrait, NoneOfPredicate) {
     // d.draw(); // ERROR - pure virtual, excluded
 }
 
+// like skips the members a trait can't have, instead of rejecting them.
+struct WithUnerasableMembers {
+    template <typename T>
+    auto take(T) -> void;
+    static auto make() -> int;
+    auto log(const char*, ...) -> void;
+    auto operator==(const WithUnerasableMembers&) const -> bool;
+    auto get() const -> int;
+};
+
+struct OnlyGet {
+    auto get() const -> int { return 1; }
+};
+
+TEST(LikeTrait, SkipsMembersThatCantBeErased) {
+    rjk::duck<rjk::like<WithUnerasableMembers>> d{OnlyGet{}};
+    EXPECT_EQ(d.get(), 1);
+}
+
 } // namespace
 } // namespace rjk_test

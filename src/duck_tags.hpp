@@ -285,6 +285,56 @@ consteval op_overload_kind op_kind_of(std::meta::info op_func) {
     return op_overload_kind::binary_lhs;
 }
 
+// Why a trait's own member isn't allowed in a trait definition, if it isn't.
+consteval std::optional<std::string_view> unsupported_reason(std::meta::info trait,
+                                                             std::meta::info member) {
+    if (is_function_template(member)) {
+        return "member function templates are not allowed in a trait definition";
+    }
+
+    // Implicit members, and special members like copyable's copy constructor,
+    // aren't part of the interface.
+    const bool is_declared_function =
+        is_function(member) && is_user_declared(member) && !is_special_member_function(member);
+    if (!is_declared_function) {
+        return std::nullopt;
+    }
+    if (is_static_member(member)) {
+        return "static member functions are not allowed in a trait definition";
+    }
+    if (is_vararg_function(member)) {
+        return "C-style variadic functions are not allowed in a trait definition";
+    }
+
+    const bool takes_own_type =
+        std::ranges::any_of(parameters_of(member), [trait](std::meta::info param) {
+            return remove_cvref(type_of(param)) == remove_const(trait);
+        });
+    if (takes_own_type) {
+        return "parameters of the trait's own type are not allowed in a trait definition";
+    }
+    return std::nullopt;
+}
+
+// Rejects the members of trait, and of its bases, that a trait can't have.
+// like traits model any type, so they skip such members instead.
+consteval void check_trait_members(std::meta::info trait) {
+    trait = dealias(remove_const(trait));
+    if (extract<bool>(substitute(^^is_like, {trait}))) {
+        return;
+    }
+    constexpr static auto ctx = std::meta::access_context::unprivileged();
+    for (const auto member : members_of(trait, ctx)) {
+        if (const auto reason = unsupported_reason(trait, member)) {
+            display_error(std::string{"Trait '"} + display_string_of(trait) + "' member '" +
+                          display_string_of(member) + "': " + std::string{*reason});
+        }
+    }
+    for (const auto base : bases_of(trait, ctx)) {
+        check_trait_members(type_of(base));
+    }
+}
+
 consteval std::vector<std::meta::info> all_trait_members(std::meta::info trait) {
     trait = dealias(trait);
 
@@ -296,6 +346,10 @@ consteval std::vector<std::meta::info> all_trait_members(std::meta::info trait) 
 
     auto starting_list = using_like ? all_members_of(subject) : members_of(subject, ctx);
     auto ret = starting_list | std::views::filter([=](auto member) {
+                   // check_trait_members reports these; like skips them.
+                   if (unsupported_reason(subject, member)) {
+                       return false;
+                   }
                    if (!is_user_declared(member) && !is_user_provided(member)) {
                        return false;
                    }

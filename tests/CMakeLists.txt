@@ -65,6 +65,8 @@ target_compile_options(rjk_duck_tests_no_rtti PRIVATE -fno-rtti
     -Werror -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Wno-error=maybe-uninitialized)
 target_link_libraries(rjk_duck_tests_no_rtti PRIVATE rjk::duck GTest::gtest_main)
 
+add_subdirectory(compile_fail)
+
 include(GoogleTest)
 gtest_discover_tests(rjk_duck_tests)
 gtest_discover_tests(rjk_duck_tests_no_rtti)

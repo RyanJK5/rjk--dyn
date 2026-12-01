@@ -10,3 +10,5 @@ AccessModifierOffset: -4
 ColumnLimit: 100
 # Some headers rely on the order they're included in.
 SortIncludes: Never
+# A compile-fail test's expected message is one line.
+CommentPragmas: '^ error: '
