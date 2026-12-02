@@ -246,7 +246,7 @@ static_assert(rjk::satisfies<HasFoo, AllowedMembers>);
 static_assert(std::constructible_from<rjk::duck<AllowedMembers>, HasFoo>);
 
 // ---------------------------------------------------------------------------
-// is_trait
+// trait
 // ---------------------------------------------------------------------------
 
 struct TemplateMember {
@@ -291,10 +291,10 @@ struct InvalidBase : StaticMember {
     auto g() -> void;
 };
 
-static_assert(rjk::is_trait<AllowedMembers>);
-static_assert(rjk::is_trait<Fooable> && rjk::is_trait<const Fooable>);
-static_assert(rjk::is_trait<rjk::copyable> && rjk::is_trait<rjk::rtti>);
-static_assert(rjk::is_trait<rjk::like<TemplateMember>>);
+static_assert(rjk::trait<AllowedMembers>);
+static_assert(rjk::trait<Fooable> && rjk::trait<const Fooable>);
+static_assert(rjk::trait<rjk::copyable> && rjk::trait<rjk::rtti>);
+static_assert(rjk::trait<rjk::like<TemplateMember>>);
 
 // Only public members are checked, so a trait may keep anything private.
 struct PrivateInternals : private StaticMember {
@@ -312,27 +312,27 @@ protected:
     int shared;
 };
 
-static_assert(rjk::is_trait<PrivateInternals>);
+static_assert(rjk::trait<PrivateInternals>);
 static_assert(rjk::satisfies<HasFoo, PrivateInternals>);
 
-static_assert(!rjk::is_trait<TemplateMember>);
-static_assert(!rjk::is_trait<StaticMember>);
-static_assert(!rjk::is_trait<VarargMember>);
-static_assert(!rjk::is_trait<OwnTypeParameter>);
-static_assert(!rjk::is_trait<PlainDataMember>);
-static_assert(!rjk::is_trait<NonStaticOptions>);
-static_assert(!rjk::is_trait<TwoOptions>);
-static_assert(!rjk::is_trait<LooseDerived>);
-static_assert(!rjk::is_trait<WithConstructor>);
-static_assert(!rjk::is_trait<WithDestructor>);
-static_assert(!rjk::is_trait<WithConversion>);
-static_assert(!rjk::is_trait<InvalidBase>);
-static_assert(!rjk::is_trait<int> && !rjk::is_trait<Fooable&>);
+static_assert(!rjk::trait<TemplateMember>);
+static_assert(!rjk::trait<StaticMember>);
+static_assert(!rjk::trait<VarargMember>);
+static_assert(!rjk::trait<OwnTypeParameter>);
+static_assert(!rjk::trait<PlainDataMember>);
+static_assert(!rjk::trait<NonStaticOptions>);
+static_assert(!rjk::trait<TwoOptions>);
+static_assert(!rjk::trait<LooseDerived>);
+static_assert(!rjk::trait<WithConstructor>);
+static_assert(!rjk::trait<WithDestructor>);
+static_assert(!rjk::trait<WithConversion>);
+static_assert(!rjk::trait<InvalidBase>);
+static_assert(!rjk::trait<int> && !rjk::trait<Fooable&>);
 
 // satisfies is a compile error for an invalid trait (compile_fail/), so code
-// that probes checks is_trait first, which short-circuits.
+// that probes checks trait first, which short-circuits.
 template <typename T, typename Trait>
-concept satisfies_valid_trait = rjk::is_trait<Trait> && rjk::satisfies<T, Trait>;
+concept satisfies_valid_trait = rjk::trait<Trait> && rjk::satisfies<T, Trait>;
 
 static_assert(satisfies_valid_trait<HasFoo, Fooable>);
 static_assert(!satisfies_valid_trait<HasFoo, StaticMember>);

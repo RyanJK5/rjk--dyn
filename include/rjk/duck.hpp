@@ -795,23 +795,23 @@ constexpr std::string_view enum_to_string(E value) {
 } // namespace detail
 
 template <typename Func>
-concept is_meta_predicate = std::invocable<Func, std::meta::info> &&
-                            std::same_as<std::invoke_result_t<Func, std::meta::info>, bool>;
+concept meta_predicate = std::invocable<Func, std::meta::info> &&
+                         std::same_as<std::invoke_result_t<Func, std::meta::info>, bool>;
 
 // Models a trait based on the type's public interface and the provided predicate.
 template <typename T,
-          is_meta_predicate auto Predicate = [](std::meta::info) consteval { return true; }>
+          meta_predicate auto Predicate = [](std::meta::info) consteval { return true; }>
 struct like {};
 
-template <is_meta_predicate auto... Predicates>
+template <meta_predicate auto... Predicates>
 constexpr inline auto all_of =
     [](std::meta::info member) { return (std::invoke(Predicates, member) && ...); };
 
-template <is_meta_predicate auto... Predicates>
+template <meta_predicate auto... Predicates>
 constexpr inline auto any_of =
     [](std::meta::info member) { return (std::invoke(Predicates, member) || ...); };
 
-template <is_meta_predicate auto... Predicates>
+template <meta_predicate auto... Predicates>
 constexpr inline auto none_of =
     [](std::meta::info member) { return !(std::invoke(Predicates, member) || ...); };
 
@@ -1868,7 +1868,7 @@ namespace rjk {
 
 // Whether Trait is a trait: a class whose members are all allowed in one.
 template <typename Trait>
-concept is_trait = !detail::trait_issue_for<Trait>.has_value();
+concept trait = !detail::trait_issue_for<Trait>.has_value();
 
 // An invalid trait is a compile error naming the problem, or, without
 // exceptions, makes this false.

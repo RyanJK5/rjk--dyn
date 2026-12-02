@@ -59,7 +59,7 @@ struct TraitG {
 
 Only public members and public bases are checked, and only public member
 functions are part of the interface, so a trait may keep anything private.
-`rjk::is_trait<T>` checks these rules without a compile error.
+`rjk::trait<T>` checks these rules without a compile error.
 
 Traits entirely respect `const` and reference-qualification.
 

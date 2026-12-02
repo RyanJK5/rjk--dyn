@@ -632,7 +632,7 @@ namespace rjk {
 
 // Whether Trait is a trait: a class whose members are all allowed in one.
 template <typename Trait>
-concept is_trait = !detail::trait_issue_for<Trait>.has_value();
+concept trait = !detail::trait_issue_for<Trait>.has_value();
 
 // An invalid trait is a compile error naming the problem, or, without
 // exceptions, makes this false.

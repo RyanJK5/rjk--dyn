@@ -12,20 +12,20 @@ concept satisfies = /* ... */;
 
 Whether `T` can be stored in a `duck<Traits...>`: every member of every trait
 can be called on a `T`, through `T`'s members, free operators or
-[`impl`](#impl). A trait that isn't valid, see [`is_trait`](#is_trait), is a
+[`impl`](#impl). A trait that isn't valid, see [`trait`](#trait), is a
 compile error, or makes it `false` without exceptions.
 
-## `is_trait`
+## `trait`
 
 ```c++
 template <typename Trait>
-concept is_trait = /* ... */;
+concept trait = /* ... */;
 ```
 
 Whether `Trait` is a valid trait: a class whose members, and whose bases'
 members, are all allowed in one. See [01_overview.md](../traits/01_overview.md).
 To test a type that might not be a trait, check this first:
-`rjk::is_trait<X> && rjk::satisfies<T, X>`.
+`rjk::trait<X> && rjk::satisfies<T, X>`.
 
 ## `copyable`
 

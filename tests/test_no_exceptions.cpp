@@ -20,7 +20,7 @@ struct HasFoo {
 };
 
 static_assert(rjk::satisfies<HasFoo, Fooable>);
-static_assert(!rjk::is_trait<StaticFooable>);
+static_assert(!rjk::trait<StaticFooable>);
 static_assert(!rjk::satisfies<HasFoo, StaticFooable>);
 
 TEST(NoExceptions, DucksWork) {
