@@ -52,7 +52,7 @@ private:
                 }
                 if (declared.sbo_alignment) {
                     handle_conflict("sbo_alignment", sbo_alignment, source,
-                                    sbo_alignment_value == *declared.sbo_alignment,
+                                    sbo_size_value == *declared.sbo_alignment,
                                     index_to_string(sbo_alignment_value),
                                     index_to_string(*declared.sbo_alignment));
                     sbo_alignment = source;
