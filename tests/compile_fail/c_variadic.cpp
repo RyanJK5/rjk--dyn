@@ -1,4 +1,4 @@
-// error: C-style variadic functions are not allowed in a trait definition
+// error: Trait 'Loggable' member .*: C-style variadic functions are not allowed in a trait definition
 #include "rjk/duck.hpp"
 
 struct Loggable {
