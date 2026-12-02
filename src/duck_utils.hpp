@@ -18,6 +18,16 @@ concept valid_trait_set = [] consteval {
     return dupe_it == traits.end();
 }();
 
+// The data members a trait may declare as options.
+constexpr inline std::string_view sbo_size_option = "sbo_size";
+constexpr inline std::string_view sbo_alignment_option = "sbo_alignment";
+constexpr inline std::string_view function_lookup_option = "function_lookup";
+constexpr inline std::array option_names{sbo_size_option, sbo_alignment_option,
+                                         function_lookup_option};
+
+// The type a trait may declare as an option.
+constexpr inline std::string_view allocator_option = "allocator";
+
 template <typename T>
 concept function_signature = std::is_function_v<T>;
 

@@ -233,7 +233,7 @@ struct ReturnsCharPtr {
 static_assert(!rjk::satisfies<ReturnsCharPtr, NoexceptStringable>);
 
 // Options, type aliases and virtual functions are allowed in a trait. Members
-// that can't be type-erased are compile errors, tested in compile_fail/.
+// that aren't are compile errors, tested in compile_fail/.
 struct AllowedMembers {
     std::size_t sbo_size = 32;
     static constexpr std::size_t sbo_alignment = alignof(void*);

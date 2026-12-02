@@ -24,8 +24,8 @@ be ignored.
 > Both trailing return and regular return syntax are accepted. For consistency,
 > this library uses trailing return types.
 
-Members that can't be type-erased are compile errors, so all of the following
-traits are ill-formed:
+Any other kind of member is a compile error, so all of the following traits are
+ill-formed:
 
 ```c++
 struct TraitA {

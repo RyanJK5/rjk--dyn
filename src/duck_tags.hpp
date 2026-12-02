@@ -285,7 +285,8 @@ consteval op_overload_kind op_kind_of(std::meta::info op_func) {
     return op_overload_kind::binary_lhs;
 }
 
-// Whether a function type takes C-style variadic arguments.
+// Whether a function type takes C-style variadic arguments. P2996's
+// std::meta::has_ellipsis_parameter does this, but GCC doesn't provide it yet.
 template <typename>
 constexpr bool is_c_variadic = false;
 template <typename R, typename... Args>
@@ -313,40 +314,37 @@ constexpr bool is_c_variadic<R(Args..., ...) && noexcept> = true;
 template <typename R, typename... Args>
 constexpr bool is_c_variadic<R(Args..., ...) const && noexcept> = true;
 
-// Why a trait's own member can't be type-erased, if it can't.
+// Why a trait's own member isn't allowed in a trait definition, if it isn't.
 consteval std::optional<std::string_view> unsupported_reason(std::meta::info trait,
                                                              std::meta::info member) {
-    constexpr static std::array options{std::string_view{"sbo_size"},
-                                        std::string_view{"sbo_alignment"},
-                                        std::string_view{"function_lookup"}};
     if (is_function_template(member)) {
-        return "member function templates can't be type-erased";
+        return "member function templates are not allowed in a trait definition";
     }
     if (is_nonstatic_data_member(member) || is_variable(member)) {
-        if (has_identifier(member) && std::ranges::contains(options, identifier_of(member))) {
+        if (has_identifier(member) && std::ranges::contains(option_names, identifier_of(member))) {
             return std::nullopt;
         }
-        return "data members other than options aren't allowed";
+        return "data members other than options are not allowed in a trait definition";
     }
     if (!is_function(member) || !is_user_declared(member) || is_special_member_function(member)) {
         return std::nullopt;
     }
     if (is_static_member(member)) {
-        return "static member functions can't be type-erased";
+        return "static member functions are not allowed in a trait definition";
     }
     if (extract<bool>(substitute(^^is_c_variadic, {type_of(member)}))) {
-        return "C-style variadic functions can't be type-erased";
+        return "C-style variadic functions are not allowed in a trait definition";
     }
     const auto self = remove_const(trait);
     for (const auto param : parameters_of(member)) {
         if (remove_cvref(type_of(param)) == self) {
-            return "a parameter of the trait's own type can't be type-erased";
+            return "parameters of the trait's own type are not allowed in a trait definition";
         }
     }
     return std::nullopt;
 }
 
-// Rejects the members of trait, and of its bases, that can't be type-erased.
+// Rejects the members of trait, and of its bases, that a trait can't have.
 // like traits model any type, so they skip such members instead.
 consteval void check_trait_members(std::meta::info trait) {
     trait = dealias(remove_const(trait));
@@ -394,7 +392,7 @@ consteval std::vector<std::meta::info> all_trait_members(std::meta::info trait) 
                    }
                    if ((is_nonstatic_data_member(member) || is_static_member(member)) &&
                        (type_of(member) == ^^lookup_rule)) {
-                       return identifier_of(member) == "function_lookup";
+                       return identifier_of(member) == function_lookup_option;
                    }
                    if (!using_like) {
                        display_error(std::string{"Trait '"} + display_string_of(trait) +

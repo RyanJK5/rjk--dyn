@@ -65,23 +65,7 @@ target_compile_options(rjk_duck_tests_no_rtti PRIVATE -fno-rtti
     -Werror -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Wno-error=maybe-uninitialized)
 target_link_libraries(rjk_duck_tests_no_rtti PRIVATE rjk::duck GTest::gtest_main)
 
-# Each file must fail to compile with the given message.
-set(RJK_DUCK_COMPILE_FAIL_TESTS
-    "member_template|member function templates can't be type-erased"
-    "static_member|static member functions can't be type-erased"
-    "c_variadic|C-style variadic functions can't be type-erased"
-    "data_member|data members other than options aren't allowed"
-    "own_type_parameter|a parameter of the trait's own type can't be type-erased"
-    "base_member|Trait 'Base' member .*static member functions can't be type-erased")
-foreach(entry IN LISTS RJK_DUCK_COMPILE_FAIL_TESTS)
-    string(REPLACE "|" ";" parts "${entry}")
-    list(GET parts 0 name)
-    list(GET parts 1 message)
-    add_test(NAME compile_fail.${name}
-        COMMAND ${CMAKE_CXX_COMPILER} -std=c++26 -freflection -fsyntax-only
-            -I${PROJECT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/${name}.cpp)
-    set_tests_properties(compile_fail.${name} PROPERTIES PASS_REGULAR_EXPRESSION "${message}")
-endforeach()
+add_subdirectory(compile_fail)
 
 include(GoogleTest)
 gtest_discover_tests(rjk_duck_tests)
