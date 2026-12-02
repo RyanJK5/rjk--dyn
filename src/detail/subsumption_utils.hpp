@@ -101,7 +101,7 @@ private:
         } else if constexpr (sizeof...(Traits) == 1UZ) {
             return SrcGen::template convert<Traits...[0]>(table);
         } else {
-            display_error("no conversion found");
+            display_error("no conversion found", ^^SrcGen);
         }
     }
 };

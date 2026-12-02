@@ -171,8 +171,9 @@ consteval void option_conflict(std::string_view option, std::meta::info prev_sou
                                std::string_view prev_value, std::meta::info source,
                                std::string_view value) {
     display_error(std::string{option} + " is " + prev_value + " in '" +
-                  display_string_of(remove_const(prev_source)) + "' but " + value + " in '" +
-                  display_string_of(remove_const(source)) + "'");
+                      display_string_of(remove_const(prev_source)) + "' but " + value + " in '" +
+                      display_string_of(remove_const(source)) + "'",
+                  source);
 }
 
 // The lookup rule trait or its bases declare, or lookup_rule::none.
@@ -374,7 +375,8 @@ consteval void check_trait_members(std::meta::info trait) {
     constexpr static auto ctx = std::meta::access_context::unprivileged();
     const auto report = [trait](std::meta::info member, std::string_view reason) {
         display_error(std::string{"Trait '"} + display_string_of(trait) + "' member '" +
-                      display_string_of(member) + "': " + std::string{reason});
+                          display_string_of(member) + "': " + std::string{reason},
+                      member);
     };
 
     std::vector<std::meta::info> declared_settings{};
@@ -428,8 +430,9 @@ consteval std::vector<std::meta::info> all_trait_members(std::meta::info trait) 
                    }
                    if (!using_like) {
                        display_error(std::string{"Trait '"} + display_string_of(trait) +
-                                     "' cannot hold non-member function '" +
-                                     display_string_of(member) + "'");
+                                         "' cannot hold non-member function '" +
+                                         display_string_of(member) + "'",
+                                     member);
                    }
                    return false;
                }) |
