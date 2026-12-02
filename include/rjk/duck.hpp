@@ -2080,9 +2080,7 @@ private:
                 }
             }
 
-            // clang-format off
-            using trait_type = typename [:trait:];
-            // clang-format on
+            using trait_type = [:trait:];
             if constexpr (requires { typename trait_type::allocator_type; }) {
                 constexpr auto alias = ^^typename trait_type::allocator_type;
                 constexpr auto value = dealias(alias);
@@ -2103,9 +2101,7 @@ public:
     constexpr static std::size_t sbo_size = found.sbo_size;
     constexpr static std::size_t sbo_alignment = found.sbo_alignment;
 
-    // clang-format off
     using allocator = [:found.allocator:];
-    // clang-format on
 };
 
 } // namespace rjk::detail
