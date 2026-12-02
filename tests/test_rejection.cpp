@@ -296,6 +296,25 @@ static_assert(rjk::is_trait<Fooable> && rjk::is_trait<const Fooable>);
 static_assert(rjk::is_trait<rjk::copyable> && rjk::is_trait<rjk::rtti>);
 static_assert(rjk::is_trait<rjk::like<TemplateMember>>);
 
+// Only public members are checked, so a trait may keep anything private.
+struct PrivateInternals : private StaticMember {
+    auto foo() -> int;
+
+private:
+    int cache;
+    static auto helper() -> int;
+    template <typename T>
+    auto generated(T) -> void;
+    PrivateInternals(int);
+    ~PrivateInternals();
+
+protected:
+    int shared;
+};
+
+static_assert(rjk::is_trait<PrivateInternals>);
+static_assert(rjk::satisfies<HasFoo, PrivateInternals>);
+
 static_assert(!rjk::is_trait<TemplateMember>);
 static_assert(!rjk::is_trait<StaticMember>);
 static_assert(!rjk::is_trait<VarargMember>);
