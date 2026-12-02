@@ -41,7 +41,11 @@ struct TraitC {
 };
 
 struct TraitD {
-    auto operator==(const TraitD&) const -> bool; // parameter of the trait's own type
+    int someMember; // data member other than rjk::options or rjk::lookup_rule
+};
+
+struct TraitE {
+    auto operator==(const TraitE&) const -> bool; // parameter of the trait's own type
 };
 ```
 

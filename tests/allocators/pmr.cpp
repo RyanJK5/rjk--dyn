@@ -43,7 +43,7 @@ private:
 // clang-format off
 struct PmrPerf {
     // clang-format on
-    using allocator = std::pmr::polymorphic_allocator<std::byte>;
+    using allocator_type = std::pmr::polymorphic_allocator<std::byte>;
 };
 
 // polymorphic_allocator's construct can throw, so relocating a small object

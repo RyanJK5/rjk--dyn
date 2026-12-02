@@ -232,9 +232,12 @@ struct ReturnsCharPtr {
 };
 static_assert(!rjk::satisfies<ReturnsCharPtr, NoexceptStringable>);
 
-// Type aliases and virtual functions are allowed in a trait. Members that
-// aren't are compile errors, tested in compile_fail/.
+// Options, type aliases and virtual functions are allowed in a trait. Members
+// that aren't are compile errors, tested in compile_fail/.
 struct AllowedMembers {
+    static constexpr rjk::options options{.sbo_size = 32};
+    static constexpr rjk::lookup_rule lookup = rjk::lookup_rule::none;
+    using allocator_type = std::allocator<std::byte>;
     using value_type = int;
     virtual auto foo() -> value_type;
 };
@@ -624,14 +627,14 @@ static_assert(rjk::satisfies<NoexceptConstSubscript, SubscriptableInt>);
 // ---------------------------------------------------------------------------
 
 struct StrictFooable {
-    rjk::lookup_rule function_lookup = rjk::lookup_rule::strict;
+    static constexpr rjk::lookup_rule lookup = rjk::lookup_rule::strict;
 
     auto foo() -> int;
 };
 
 // strict still needs the return type to match exactly.
 struct StrictVoidFooable {
-    rjk::lookup_rule function_lookup = rjk::lookup_rule::strict;
+    static constexpr rjk::lookup_rule lookup = rjk::lookup_rule::strict;
 
     auto foo() -> void;
 };
@@ -640,7 +643,7 @@ static_assert(rjk::satisfies<FooReturnsVoid, StrictVoidFooable>);
 static_assert(!rjk::satisfies<FooReturnsString, StrictVoidFooable>);
 
 struct StrictFooableInt {
-    rjk::lookup_rule function_lookup = rjk::lookup_rule::strict;
+    static constexpr rjk::lookup_rule lookup = rjk::lookup_rule::strict;
 
     auto foo(int) -> int;
 };
@@ -680,7 +683,7 @@ static_assert(!rjk::satisfies<LvalueOnlyFoo, StrictFooable>);
 static_assert(!rjk::satisfies<Empty, StrictFooable>);
 
 struct StrictNoexceptFooable {
-    rjk::lookup_rule function_lookup = rjk::lookup_rule::strict;
+    static constexpr rjk::lookup_rule lookup = rjk::lookup_rule::strict;
 
     auto foo() noexcept -> int;
 };

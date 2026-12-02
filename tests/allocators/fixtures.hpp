@@ -124,42 +124,42 @@ using BothAlloc = PropagatingTestAlloc<std::byte, true, true>;
 // clang-format off
 struct  Both {
     // clang-format on
-    using allocator = BothAlloc;
+    using allocator_type = BothAlloc;
 };
 
 using PoccaAlloc = PropagatingTestAlloc<std::byte, true, false>;
 // clang-format off
 struct Pocca {
     // clang-format on
-    using allocator = PoccaAlloc;
+    using allocator_type = PoccaAlloc;
 };
 
 using PocmaAlloc = PropagatingTestAlloc<std::byte, false, true>;
 // clang-format off
 struct Pocma {
     // clang-format on
-    using allocator = PocmaAlloc;
+    using allocator_type = PocmaAlloc;
 };
 
 using NoneAlloc = PropagatingTestAlloc<std::byte, false, false>;
 // clang-format off
 struct None {
     // clang-format on
-    using allocator = NoneAlloc;
+    using allocator_type = NoneAlloc;
 };
 
 using AlwaysEqualAlloc = PropagatingTestAlloc<std::byte, false, false, false, true>;
 // clang-format off
 struct AlwaysEqual {
     // clang-format on
-    using allocator = AlwaysEqualAlloc;
+    using allocator_type = AlwaysEqualAlloc;
 };
 
 using PocsAlloc = PropagatingTestAlloc<std::byte, false, false, true, false>;
 // clang-format off
 struct Pocs {
     // clang-format on
-    using allocator = PocsAlloc;
+    using allocator_type = PocsAlloc;
 };
 
 struct Stringify {

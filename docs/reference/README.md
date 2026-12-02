@@ -30,7 +30,7 @@ These need [`rtti`](traits.md#rtti).
 - [`rtti`](traits.md#rtti): stores the object's `std::type_info`.
 - [`impl`](traits.md#impl): makes an existing type satisfy a trait.
 - [`lookup_rule`](traits.md#lookup_rule): how a trait's member functions are matched.
-- [`sbo_size`, `sbo_alignment`, `allocator`](options.md): performance options.
+- [`options`](options.md): options a trait sets, and its `allocator_type`.
 
 ## Annotations
 

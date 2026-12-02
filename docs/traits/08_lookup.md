@@ -142,8 +142,8 @@ It can be used as follows:
 
 ```c++
 struct Trait {
-    rjk::lookup_rule function_lookup = rjk::lookup_rule::strict;
-    
+    static constexpr rjk::lookup_rule lookup = rjk::lookup_rule::strict;
+
     auto foo() -> int;
 };
 

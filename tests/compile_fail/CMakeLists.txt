@@ -3,6 +3,11 @@ set(compile_fail_tests
     member_template
     static_member
     c_variadic
+    data_member
+    nonstatic_options
+    option_conflict
+    two_options
+    lookup_rule_conflict
     own_type_parameter
     base_member)
 

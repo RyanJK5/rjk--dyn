@@ -232,7 +232,7 @@ TEST(SubsumptionSuite, NarrowDuck_BasicFromDuck) {
 }
 
 // clang-format off
-struct BigBuffer { std::size_t sbo_size = 64; };
+struct BigBuffer { static constexpr rjk::options options{.sbo_size = 64}; };
 // clang-format on
 
 struct ObjA40 {

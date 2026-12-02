@@ -183,7 +183,7 @@ TEST(ReturnDeduction, Noexcept) {
     // Constructing a duck during constant evaluation allocates, so it's only
     // noexcept with an allocator whose allocate is.
     struct NoexceptTrait {
-        using allocator = ConstexprAlloc<std::byte, true>;
+        using allocator_type = ConstexprAlloc<std::byte, true>;
         rjk::duck<NoexceptTrait> clone() noexcept;
     };
 

@@ -1,22 +1,32 @@
-# Performance Options
+# Options
 
 ```c++
-struct /* any trait */ {
-    std::size_t sbo_size = 3 * sizeof(void*);                           // (1)
-    std::size_t sbo_alignment = alignof(void*);                         // (2)
-    using allocator = std::allocator<std::byte>;                        // (3)
+struct options {
+    std::optional<std::size_t> sbo_size{};                              // (1)
+    std::optional<std::size_t> sbo_alignment{};                         // (2)
 };
 ```
 
-Declared as members of any of a duck's traits, or of their bases, and shown
-here with their defaults. Several traits may set the same option, but different
-values are a compile error. See
+Declared as a `static constexpr` member of a trait, under any name, along with
+an optional allocator:
+
+```c++
+struct /* any trait */ {
+    static constexpr rjk::options options{.sbo_size = 64};
+    using allocator_type = std::allocator<std::byte>;                   // (3)
+};
+```
+
+Options can also come from a trait's bases. An unset option keeps its default
+and doesn't conflict with other traits, but two different values for the same
+option are a compile error. See
 [05_performance_tuning.md](../ducks/05_performance_tuning.md#performance-options).
 
 1. The size of the buffer objects are stored in without allocating.
-2. The alignment of that buffer.
+   `3 * sizeof(void*)` by default.
+2. The alignment of that buffer. `alignof(void*)` by default.
 3. The allocator for objects that don't fit the buffer, and for constructing
-   those that do.
+   those that do. `std::allocator<std::byte>` by default.
 
 An object is stored in the buffer if it fits, is aligned to at most
 `sbo_alignment`, and can be moved through the allocator without throwing.
