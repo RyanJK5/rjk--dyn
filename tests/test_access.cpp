@@ -323,3 +323,10 @@ TEST(DuckQualifiers, UnqualifiedTrait) {
 
 } // namespace
 } // namespace rjk_test
+
+namespace rjk_test {
+// See #101 for why this exists.
+inline int review_smoke_test(int x) {
+    return x + undefined_value;
+}
+} // namespace rjk_test
