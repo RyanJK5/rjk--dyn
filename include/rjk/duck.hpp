@@ -881,7 +881,6 @@ enum struct [[=detail::flag_enum]] lookup_rule {
 struct options {
     std::optional<std::size_t> sbo_size{};
     std::optional<std::size_t> sbo_alignment{};
-    std::optional<lookup_rule> function_lookup{};
 };
 
 } // namespace rjk
@@ -1373,18 +1372,22 @@ consteval bool is_strictly_compatible(std::meta::info member, std::meta::info si
     return same_params && same_qualifiers && same_returns && same_noexcept;
 }
 
-// The static constexpr rjk::options members of trait and its bases.
-consteval std::vector<std::meta::info> options_members_of(std::meta::info trait) {
+// The types a trait may declare static constexpr members of, to configure
+// the ducks it's used in (rjk::options) or its own lookup (rjk::lookup_rule).
+constexpr inline std::array setting_types{^^options, ^^lookup_rule};
+
+// The static constexpr members of type setting in trait and its bases.
+consteval std::vector<std::meta::info> settings_of(std::meta::info trait, std::meta::info setting) {
     trait = dealias(remove_const(trait));
     constexpr static auto ctx = std::meta::access_context::unprivileged();
 
-    auto ret = members_of(trait, ctx) | std::views::filter([](std::meta::info member) {
+    auto ret = members_of(trait, ctx) | std::views::filter([setting](std::meta::info member) {
                    return is_variable(member) && is_const(type_of(member)) &&
-                          remove_cv(type_of(member)) == ^^options;
+                          remove_cv(type_of(member)) == setting;
                }) |
                std::ranges::to<std::vector>();
     for (const auto base : bases_of(trait, ctx)) {
-        ret.append_range(options_members_of(type_of(base)));
+        ret.append_range(settings_of(type_of(base), setting));
     }
     return ret;
 }
@@ -1400,18 +1403,15 @@ consteval void option_conflict(std::string_view option, std::meta::info prev_sou
                   display_string_of(remove_const(source)) + "'");
 }
 
-// The lookup rule trait's options set, or lookup_rule::none.
+// The lookup rule trait or its bases declare, or lookup_rule::none.
 consteval lookup_rule function_lookup_rule_for(std::meta::info trait) {
     std::optional<lookup_rule> rule{};
     std::meta::info source{};
-    for (const auto member : options_members_of(trait)) {
-        const auto declared = extract<const options&>(member).function_lookup;
-        if (!declared) {
-            continue;
-        }
-        if (rule && *rule != *declared) {
-            option_conflict("function_lookup", source, enum_to_string(*rule), parent_of(member),
-                            enum_to_string(*declared));
+    for (const auto member : settings_of(trait, ^^lookup_rule)) {
+        const auto declared = extract<lookup_rule>(member);
+        if (rule && *rule != declared) {
+            option_conflict("lookup_rule", source, enum_to_string(*rule), parent_of(member),
+                            enum_to_string(declared));
         }
         rule = declared;
         source = parent_of(member);
@@ -1558,11 +1558,12 @@ consteval std::optional<std::string_view> unsupported_reason(std::meta::info tra
     // Static data members are reflected as variables.
     const bool is_data_member = is_nonstatic_data_member(member) || is_variable(member);
     if (is_data_member) {
-        if (remove_cv(type_of(member)) != ^^options) {
-            return "data members other than rjk::options are not allowed in a trait definition";
+        if (!std::ranges::contains(setting_types, remove_cv(type_of(member)))) {
+            return "data members other than rjk::options and rjk::lookup_rule are not allowed in "
+                   "a trait definition";
         }
         if (!is_variable(member) || !is_const(type_of(member))) {
-            return "rjk::options must be declared static constexpr";
+            return "rjk::options and rjk::lookup_rule members must be declared static constexpr";
         }
         return std::nullopt;
     }
@@ -1604,16 +1605,21 @@ consteval void check_trait_members(std::meta::info trait) {
                       display_string_of(member) + "': " + std::string{reason});
     };
 
-    bool has_options = false;
+    std::vector<std::meta::info> declared_settings{};
     for (const auto member : members_of(trait, ctx)) {
         if (const auto reason = unsupported_reason(trait, member)) {
             report(member, *reason);
         }
-        if (is_variable(member) && remove_cv(type_of(member)) == ^^options) {
-            if (has_options) {
-                report(member, "a trait may declare only one rjk::options");
+        if (!is_variable(member)) {
+            continue;
+        }
+        const auto setting = remove_cv(type_of(member));
+        if (std::ranges::contains(setting_types, setting)) {
+            if (std::ranges::contains(declared_settings, setting)) {
+                report(member,
+                       std::string{"a trait may declare only one "} + display_string_of(setting));
             }
-            has_options = true;
+            declared_settings.push_back(setting);
         }
     }
     for (const auto base : bases_of(trait, ctx)) {
@@ -2060,7 +2066,7 @@ private:
             };
 
         template for (constexpr auto trait : VtableGenerator::traits) {
-            for (const auto member : options_members_of(trait)) {
+            for (const auto member : settings_of(trait, ^^options)) {
                 const auto& declared = extract<const options&>(member);
                 const auto source = parent_of(member);
                 if (declared.sbo_size) {

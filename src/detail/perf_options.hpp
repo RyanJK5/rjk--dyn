@@ -40,7 +40,7 @@ private:
             };
 
         template for (constexpr auto trait : VtableGenerator::traits) {
-            for (const auto member : options_members_of(trait)) {
+            for (const auto member : settings_of(trait, ^^options)) {
                 const auto& declared = extract<const options&>(member);
                 const auto source = parent_of(member);
                 if (declared.sbo_size) {

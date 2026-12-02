@@ -1,4 +1,4 @@
-// error: Trait 'Counted' member .*: data members other than rjk::options are not allowed in a trait definition
+// error: Trait 'Counted' member .*: data members other than rjk::options and rjk::lookup_rule are not allowed in a trait definition
 #include "rjk/duck.hpp"
 
 struct Counted {

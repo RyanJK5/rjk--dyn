@@ -136,7 +136,6 @@ enum struct [[=detail::flag_enum]] lookup_rule {
 struct options {
     std::optional<std::size_t> sbo_size{};
     std::optional<std::size_t> sbo_alignment{};
-    std::optional<lookup_rule> function_lookup{};
 };
 
 } // namespace rjk

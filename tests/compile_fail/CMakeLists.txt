@@ -7,6 +7,7 @@ set(compile_fail_tests
     nonstatic_options
     option_conflict
     two_options
+    lookup_rule_conflict
     own_type_parameter
     base_member)
 

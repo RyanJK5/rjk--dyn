@@ -56,8 +56,9 @@ enum struct lookup_rule {
 };
 ```
 
-How a trait's member functions are matched, set with the `function_lookup`
-field of its [`options`](options.md). See
+How a trait's member functions are matched, set with a `static constexpr`
+`rjk::lookup_rule` member of the trait, or of one of its bases, under any name.
+See
 [08_lookup.md](../traits/08_lookup.md#custom-lookup-rules).
 
 1. Overload resolution, as for a regular call. The default.

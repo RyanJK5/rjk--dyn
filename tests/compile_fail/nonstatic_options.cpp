@@ -1,4 +1,4 @@
-// error: Trait 'Sized' member .*: rjk::options must be declared static constexpr
+// error: Trait 'Sized' member .*: rjk::options and rjk::lookup_rule members must be declared static constexpr
 #include "rjk/duck.hpp"
 
 struct Sized {

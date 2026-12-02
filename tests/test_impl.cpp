@@ -390,7 +390,7 @@ TEST(ImplSuite, ImplCalledLikeExplicitObjectMembers) {
 // Under strict lookup an impl function has to match the trait member exactly:
 // the trait's object type, then its parameter types. impl templates are ignored.
 struct StrictGet {
-    static constexpr rjk::options options{.function_lookup = rjk::lookup_rule::strict};
+    static constexpr rjk::lookup_rule lookup = rjk::lookup_rule::strict;
     int get() const;
 };
 

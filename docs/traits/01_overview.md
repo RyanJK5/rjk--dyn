@@ -41,7 +41,7 @@ struct TraitC {
 };
 
 struct TraitD {
-    int someMember; // data member other than rjk::options
+    int someMember; // data member other than rjk::options or rjk::lookup_rule
 };
 
 struct TraitE {
