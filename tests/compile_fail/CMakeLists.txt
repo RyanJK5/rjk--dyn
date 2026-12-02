@@ -1,4 +1,4 @@
-# Each file must fail to compile with the message in its "// error: " line.
+# Each file must fail to compile with output matching the regex in its "// error: " line.
 set(compile_fail_tests
     member_template
     static_member

@@ -1,4 +1,4 @@
-// error: Trait 'Base' member .*static member functions are not allowed
+// error: Trait 'Base' member .*: static member functions are not allowed in a trait definition
 #include "rjk/duck.hpp"
 
 struct Base {
