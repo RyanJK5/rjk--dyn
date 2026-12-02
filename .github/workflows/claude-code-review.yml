@@ -3,13 +3,14 @@ name: Claude Code Review
 # Reviews a PR when it's opened from a branch in this repo, or when a
 # maintainer comments "/claude-review" on any PR.
 #
-# PRs from forks only get the comment trigger: pull_request events from forks
-# don't get CLAUDE_CODE_OAUTH_TOKEN, while issue_comment runs in this repo's
-# context. The review only reads the code and posts comments; it never builds or
-# runs the PR.
+# PRs from this repo get GCC trunk, and the review confirms suspected bugs by
+# compiling small programs against the PR (.claude/commands/verified-review.md).
+# That runs the PR's code next to CLAUDE_CODE_OAUTH_TOKEN, so PRs from forks get
+# a read-only review instead. pull_request events from forks don't get the
+# token anyway; issue_comment runs in this repo's context.
 #
-# The review command stops if Claude has already commented on the PR, so it
-# runs once per PR. To review again, delete Claude's comment first.
+# A review stops if Claude has already commented on the PR, so it runs once per
+# PR. To review again, delete Claude's comments first.
 
 on:
   pull_request:
@@ -31,19 +32,35 @@ jobs:
         contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)
       )
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     permissions:
       contents: read
       pull-requests: write
       issues: read
       id-token: write
     steps:
+      - name: Find the PR
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
+        run: |
+          echo "number=${NUMBER}" >> "$GITHUB_OUTPUT"
+          echo "from_fork=$(gh pr view "${NUMBER}" --repo "${GITHUB_REPOSITORY}" --json isCrossRepository --jq .isCrossRepository)" >> "$GITHUB_OUTPUT"
+
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
           fetch-depth: 1
+          # A comment trigger otherwise checks out the default branch.
+          ref: ${{ github.event_name == 'issue_comment' && steps.pr.outputs.from_fork == 'false' && format('refs/pull/{0}/head', steps.pr.outputs.number) || '' }}
 
-      - name: Run Claude Code Review
-        id: claude-review
+      - name: Set up GCC trunk
+        if: steps.pr.outputs.from_fork == 'false'
+        uses: ./.github/actions/setup-gcc-trunk
+
+      - name: Review, confirming bugs by compiling
+        if: steps.pr.outputs.from_fork == 'false'
         uses: anthropics/claude-code-action@v1
         env:
           # The review launches subagents, which otherwise run in the
@@ -51,9 +68,20 @@ jobs:
           CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: '/verified-review ${{ github.repository }}/pull/${{ steps.pr.outputs.number }}'
+          claude_args: >-
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Agent,Task,Read,Grep,Glob,Write,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Bash(mkdir -p /tmp/review),Bash(/opt/gcc-latest/bin/g++:*),Bash(/tmp/review/*),Bash(python3 scripts/single_header.py)"
+
+      - name: Review read-only (forks)
+        if: steps.pr.outputs.from_fork == 'true'
+        uses: anthropics/claude-code-action@v1
+        env:
+          CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           plugin_marketplaces: 'https://github.com/anthropics/claude-code.git'
           plugins: 'code-review@claude-code-plugins'
-          prompt: '/code-review:code-review --comment ${{ github.repository }}/pull/${{ github.event.pull_request.number || github.event.issue.number }}'
+          prompt: '/code-review:code-review --comment ${{ github.repository }}/pull/${{ steps.pr.outputs.number }}'
           # An explicit --allowedTools replaces the review command's own list,
           # so its gh commands have to be repeated here.
           claude_args: >-
