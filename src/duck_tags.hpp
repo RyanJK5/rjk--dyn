@@ -385,14 +385,14 @@ consteval void check_trait_members(std::meta::info trait) {
         if (!is_variable(member)) {
             continue;
         }
-        const auto setting = remove_cv(type_of(member));
-        if (std::ranges::contains(setting_types, setting)) {
-            if (std::ranges::contains(declared_settings, setting)) {
-                report(member,
-                       std::string{"a trait may declare only one "} + display_string_of(setting));
-            }
-            declared_settings.push_back(setting);
+        const auto type = remove_cv(type_of(member));
+        if (!std::ranges::contains(setting_types, type)) {
+            continue;
         }
+        if (std::ranges::contains(declared_settings, type)) {
+            report(member, std::string{"a trait may declare only one "} + display_string_of(type));
+        }
+        declared_settings.push_back(type);
     }
     for (const auto base : bases_of(trait, ctx)) {
         check_trait_members(type_of(base));
