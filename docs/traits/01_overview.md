@@ -47,7 +47,17 @@ struct TraitD {
 struct TraitE {
     auto operator==(const TraitE&) const -> bool; // parameter of the trait's own type
 };
+
+struct TraitF {
+    ~TraitF(); // constructor or destructor
+};
+
+struct TraitG {
+    explicit operator bool() const; // conversion function
+};
 ```
+
+`rjk::is_trait<T>` checks these rules without a compile error.
 
 Traits entirely respect `const` and reference-qualification.
 

@@ -246,6 +246,79 @@ static_assert(rjk::satisfies<HasFoo, AllowedMembers>);
 static_assert(std::constructible_from<rjk::duck<AllowedMembers>, HasFoo>);
 
 // ---------------------------------------------------------------------------
+// is_trait
+// ---------------------------------------------------------------------------
+
+struct TemplateMember {
+    template <typename T>
+    auto f(T) -> void;
+};
+struct StaticMember {
+    static auto f() -> void;
+};
+struct VarargMember {
+    auto f(int, ...) -> void;
+};
+struct OwnTypeParameter {
+    auto f(const OwnTypeParameter&) -> void;
+};
+struct PlainDataMember {
+    int x;
+};
+struct NonStaticOptions {
+    rjk::options options{};
+};
+struct TwoOptions {
+    static constexpr rjk::options size{.sbo_size = 8};
+    static constexpr rjk::options alignment{.sbo_alignment = 8};
+};
+struct StrictBase {
+    static constexpr rjk::lookup_rule lookup = rjk::lookup_rule::strict;
+};
+struct LooseDerived : StrictBase {
+    static constexpr rjk::lookup_rule lookup = rjk::lookup_rule::none;
+};
+struct WithConstructor {
+    WithConstructor(int);
+};
+struct WithDestructor {
+    ~WithDestructor();
+};
+struct WithConversion {
+    explicit operator bool() const;
+};
+struct InvalidBase : StaticMember {
+    auto g() -> void;
+};
+
+static_assert(rjk::is_trait<AllowedMembers>);
+static_assert(rjk::is_trait<Fooable> && rjk::is_trait<const Fooable>);
+static_assert(rjk::is_trait<rjk::copyable> && rjk::is_trait<rjk::rtti>);
+static_assert(rjk::is_trait<rjk::like<TemplateMember>>);
+
+static_assert(!rjk::is_trait<TemplateMember>);
+static_assert(!rjk::is_trait<StaticMember>);
+static_assert(!rjk::is_trait<VarargMember>);
+static_assert(!rjk::is_trait<OwnTypeParameter>);
+static_assert(!rjk::is_trait<PlainDataMember>);
+static_assert(!rjk::is_trait<NonStaticOptions>);
+static_assert(!rjk::is_trait<TwoOptions>);
+static_assert(!rjk::is_trait<LooseDerived>);
+static_assert(!rjk::is_trait<WithConstructor>);
+static_assert(!rjk::is_trait<WithDestructor>);
+static_assert(!rjk::is_trait<WithConversion>);
+static_assert(!rjk::is_trait<InvalidBase>);
+static_assert(!rjk::is_trait<int> && !rjk::is_trait<Fooable&>);
+
+// satisfies is a compile error for an invalid trait (compile_fail/), so code
+// that probes checks is_trait first, which short-circuits.
+template <typename T, typename Trait>
+concept satisfies_valid_trait = rjk::is_trait<Trait> && rjk::satisfies<T, Trait>;
+
+static_assert(satisfies_valid_trait<HasFoo, Fooable>);
+static_assert(!satisfies_valid_trait<HasFoo, StaticMember>);
+
+// ---------------------------------------------------------------------------
 // Return types
 // ---------------------------------------------------------------------------
 
