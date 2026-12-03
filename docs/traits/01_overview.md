@@ -26,41 +26,6 @@ be ignored.
 
 All of the following traits are ill-formed, and are compile errors:
 
-```c++
-struct TraitA {
-    template <typename T>
-    auto doSmth(T) -> void; // member function template
-};
-
-struct TraitB {
-    static auto doSmth() -> void; // static function
-};
-
-struct TraitC {
-    auto doSmth(const char*, ...) -> void; // C-style variadic function
-};
-
-struct TraitD {
-    int someMember; // data member other than rjk::options or rjk::lookup_rule
-};
-
-struct TraitE {
-    auto operator==(const TraitE&) const -> bool; // parameter of the trait's own type
-};
-
-struct TraitF {
-    ~TraitF(); // constructor or destructor
-};
-
-struct TraitG {
-    explicit operator bool() const; // conversion function
-};
-```
-
-Only public members and public bases are checked, and only public member
-functions are part of the interface, so a trait may keep anything private.
-`rjk::trait<T>` checks these rules without a compile error.
-
 Traits entirely respect `const` and reference-qualification.
 
 A type is considered to satisfy a trait if it defines all of the requisite member functions
@@ -111,3 +76,39 @@ static_assert(rjk::satisfies<Struct3, copyable>);
 ```
 
 The `copyable` trait from above is provided by this library as `rjk::copyable` for your convenience.
+
+## Invalid Traits
+
+Only public members and public bases are checked. `rjk::trait<T>` checks these rules without a compile error.
+All of the following are ill-formed:
+
+```c++
+struct TraitA {
+    template <typename T>
+    auto doSmth(T) -> void; // member function template
+};
+
+struct TraitB {
+    static auto doSmth() -> void; // static function
+};
+
+struct TraitC {
+    auto doSmth(const char*, ...) -> void; // C-style variadic function
+};
+
+struct TraitD {
+    int someMember; // data member other than rjk::options or rjk::lookup_rule
+};
+
+struct TraitE {
+    auto operator==(const TraitE&) const -> bool; // parameter of the trait's own type
+};
+
+struct TraitF {
+    ~TraitF(); // constructor or destructor
+};
+
+struct TraitG {
+    explicit operator bool() const; // conversion function
+};
+```
