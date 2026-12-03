@@ -10,6 +10,7 @@ set(compile_fail_tests
     lookup_rule_conflict
     satisfies_invalid_trait
     destructor
+    covariant_invalid_trait
     own_type_parameter
     base_member)
 

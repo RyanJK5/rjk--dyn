@@ -376,18 +376,36 @@ struct trait_issue {
     std::meta::info from;
 };
 
-// The first reason trait isn't a valid trait, if any. like traits model any
-// type, so they skip the members a trait can't have instead.
-consteval std::optional<trait_issue> find_trait_issue(std::meta::info trait) {
+// The duck types in member's signature, e.g. a duck-covariant return type.
+consteval std::vector<std::meta::info> ducks_in_signature(std::meta::info member) {
+    std::vector types{return_type_of(member)};
+    for (const auto param : parameters_of(member)) {
+        types.push_back(type_of(param));
+    }
+    return types | std::views::transform([](std::meta::info type) { return decay(type); }) |
+           std::views::filter([](std::meta::info type) {
+               return has_template_arguments(type) &&
+                      (is_duck_type(type) || template_of(type) == ^^duck_ptr);
+           }) |
+           std::ranges::to<std::vector>();
+}
+
+// The first reason trait isn't a valid trait, if any. A trait is only valid if
+// the ducks in its signatures have valid traits too; visiting holds the traits
+// being checked, so a trait taking a duck of itself doesn't recurse forever.
+// like traits model any type, so they skip the members a trait can't have.
+consteval std::optional<trait_issue> find_trait_issue(std::meta::info trait,
+                                                      std::vector<std::meta::info>& visiting) {
     trait = dealias(remove_const(trait));
     if (!is_class_type(trait)) {
         return trait_issue{"'" + std::string{display_string_of(trait)} +
                                "' is not a class, so it can't be a trait",
                            trait};
     }
-    if (extract<bool>(substitute(^^is_like, {trait}))) {
+    if (extract<bool>(substitute(^^is_like, {trait})) || std::ranges::contains(visiting, trait)) {
         return std::nullopt;
     }
+    visiting.push_back(trait);
     const auto issue = [trait](std::meta::info member, std::string_view reason) {
         return trait_issue{"Trait '" + std::string{display_string_of(trait)} + "' member '" +
                                display_string_of(member) + "': " + std::string{reason},
@@ -399,6 +417,15 @@ consteval std::optional<trait_issue> find_trait_issue(std::meta::info trait) {
     for (const auto member : members_of(trait, ctx)) {
         if (const auto reason = unsupported_reason(trait, member)) {
             return issue(member, *reason);
+        }
+        if (is_function(member) && is_user_declared(member) && !is_constructor(member)) {
+            for (const auto duck : ducks_in_signature(member)) {
+                for (const auto duck_trait : template_arguments_of(duck)) {
+                    if (auto duck_issue = find_trait_issue(duck_trait, visiting)) {
+                        return duck_issue;
+                    }
+                }
+            }
         }
         if (!is_variable(member)) {
             continue;
@@ -414,7 +441,7 @@ consteval std::optional<trait_issue> find_trait_issue(std::meta::info trait) {
         declared_settings.push_back(type);
     }
     for (const auto base : bases_of(trait, ctx)) {
-        if (auto base_issue = find_trait_issue(type_of(base))) {
+        if (auto base_issue = find_trait_issue(type_of(base), visiting)) {
             return base_issue;
         }
     }
@@ -432,6 +459,11 @@ consteval std::optional<trait_issue> find_trait_issue(std::meta::info trait) {
         source = parent_of(member);
     }
     return std::nullopt;
+}
+
+consteval std::optional<trait_issue> find_trait_issue(std::meta::info trait) {
+    std::vector<std::meta::info> visiting{};
+    return find_trait_issue(trait, visiting);
 }
 
 struct static_trait_issue {
