@@ -22,10 +22,7 @@ template <typename Trait>
 concept trait = /* ... */;
 ```
 
-Whether `Trait` is a valid trait: a class whose members, and whose bases'
-members, are all allowed in one. See [01_overview.md](../traits/01_overview.md).
-To test a type that might not be a trait, check this first:
-`rjk::trait<X> && rjk::satisfies<T, X>`.
+Whether `Trait` is a valid trait. See [01_overview.md](../traits/01_overview.md).
 
 ## `copyable`
 
