@@ -24,8 +24,6 @@ be ignored.
 > Both trailing return and regular return syntax are accepted. For consistency,
 > this library uses trailing return types.
 
-All of the following traits are ill-formed, and are compile errors:
-
 Traits entirely respect `const` and reference-qualification.
 
 A type is considered to satisfy a trait if it defines all of the requisite member functions
@@ -112,5 +110,9 @@ struct TraitF {
 
 struct TraitG {
     explicit operator bool() const; // conversion function
+};
+
+struct TraitH {
+    auto operator=(const TraitH&) -> TraitH&; // copy or move assignment
 };
 ```

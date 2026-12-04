@@ -18,7 +18,7 @@ operators for which `Predicate` returns `true`.
 ```c++
 template <typename Func>
 concept meta_predicate = std::invocable<Func, std::meta::info> &&
-                            std::same_as<std::invoke_result_t<Func, std::meta::info>, bool>;
+                         std::same_as<std::invoke_result_t<Func, std::meta::info>, bool>;
 ```
 
 A function taking a member's `std::meta::info` and returning `bool`.

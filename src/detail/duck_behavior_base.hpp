@@ -120,7 +120,7 @@ constexpr decltype(auto) get(Duck&& self) {
         define_static_string(std::string{"duck does not hold '"} + display_string_of(^^T) + "'");
     // Only used by an assert without exceptions.
     using held_type [[maybe_unused]] = std::remove_const_t<T>;
-#ifdef __EXCEPTIONS
+#ifdef __cpp_exceptions
     if (!self.template has_type<held_type>()) {
         throw bad_duck_access{error_str};
     }
