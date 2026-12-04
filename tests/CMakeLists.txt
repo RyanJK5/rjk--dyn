@@ -65,8 +65,15 @@ target_compile_options(rjk_duck_tests_no_rtti PRIVATE -fno-rtti
     -Werror -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Wno-error=maybe-uninitialized)
 target_link_libraries(rjk_duck_tests_no_rtti PRIVATE rjk::duck GTest::gtest_main)
 
+# Errors are reported by static_assert instead of a throw without exceptions.
+add_executable(rjk_duck_tests_no_exceptions test_no_exceptions.cpp)
+target_compile_options(rjk_duck_tests_no_exceptions PRIVATE -fno-exceptions
+    -Werror -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Wno-error=maybe-uninitialized)
+target_link_libraries(rjk_duck_tests_no_exceptions PRIVATE rjk::duck GTest::gtest_main)
+
 add_subdirectory(compile_fail)
 
 include(GoogleTest)
 gtest_discover_tests(rjk_duck_tests)
 gtest_discover_tests(rjk_duck_tests_no_rtti)
+gtest_discover_tests(rjk_duck_tests_no_exceptions)

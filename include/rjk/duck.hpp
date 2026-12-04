@@ -579,7 +579,7 @@ consteval void display_error_impl() {
 // static_assert, isn't swallowed when a concept is checked. GCC only shows the
 // message of an exception derived from std::exception, and can't derive from
 // std::meta::exception, so a type of our own would hide the message.
-consteval void display_error(std::string_view message, std::meta::info from) {
+consteval void display_error(std::string_view message, [[maybe_unused]] std::meta::info from) {
 #ifdef __cpp_exceptions
     throw std::meta::exception{message, from, source_location_of(from)};
 #else
@@ -3969,7 +3969,8 @@ template <typename T, typename Duck>
 constexpr decltype(auto) get(Duck&& self) {
     constexpr static auto error_str =
         define_static_string(std::string{"duck does not hold '"} + display_string_of(^^T) + "'");
-    using held_type = std::remove_const_t<T>;
+    // Only used by an assert without exceptions.
+    using held_type [[maybe_unused]] = std::remove_const_t<T>;
 #ifdef __EXCEPTIONS
     if (!self.template has_type<held_type>()) {
         throw bad_duck_access{error_str};

@@ -16,7 +16,7 @@ consteval void display_error_impl() {
 // static_assert, isn't swallowed when a concept is checked. GCC only shows the
 // message of an exception derived from std::exception, and can't derive from
 // std::meta::exception, so a type of our own would hide the message.
-consteval void display_error(std::string_view message, std::meta::info from) {
+consteval void display_error(std::string_view message, [[maybe_unused]] std::meta::info from) {
 #ifdef __cpp_exceptions
     throw std::meta::exception{message, from, source_location_of(from)};
 #else
