@@ -152,7 +152,7 @@ public:
     constexpr explicit operator bool() const noexcept { return has_value(); }
 
     constexpr duck_view<Traits...> value() const {
-#ifdef __EXCEPTIONS
+#ifdef __cpp_exceptions
         if (!has_value()) {
             throw bad_duck_access{"duck_ptr is empty"};
         }

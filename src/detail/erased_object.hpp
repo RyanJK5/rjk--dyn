@@ -20,7 +20,7 @@ constexpr T* heap_construct(Alloc& alloc, Args&&... args) {
     using traits = std::allocator_traits<Alloc>;
 
     auto* obj = traits::allocate(alloc, 1);
-#ifdef __EXCEPTIONS
+#ifdef __cpp_exceptions
     try {
         traits::construct(alloc, obj, std::forward<Args>(args)...);
     } catch (...) {

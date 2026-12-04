@@ -4027,7 +4027,7 @@ constexpr decltype(auto) get(Duck&& self) {
         define_static_string(std::string{"duck does not hold '"} + display_string_of(^^T) + "'");
     // Only used by an assert without exceptions.
     using held_type [[maybe_unused]] = std::remove_const_t<T>;
-#ifdef __EXCEPTIONS
+#ifdef __cpp_exceptions
     if (!self.template has_type<held_type>()) {
         throw bad_duck_access{error_str};
     }
@@ -4086,7 +4086,7 @@ constexpr T* heap_construct(Alloc& alloc, Args&&... args) {
     using traits = std::allocator_traits<Alloc>;
 
     auto* obj = traits::allocate(alloc, 1);
-#ifdef __EXCEPTIONS
+#ifdef __cpp_exceptions
     try {
         traits::construct(alloc, obj, std::forward<Args>(args)...);
     } catch (...) {
@@ -5068,7 +5068,7 @@ public:
     constexpr explicit operator bool() const noexcept { return has_value(); }
 
     constexpr duck_view<Traits...> value() const {
-#ifdef __EXCEPTIONS
+#ifdef __cpp_exceptions
         if (!has_value()) {
             throw bad_duck_access{"duck_ptr is empty"};
         }
