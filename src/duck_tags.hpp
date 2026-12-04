@@ -32,6 +32,13 @@ consteval static bool is_duck_type(std::meta::info type) {
 template <typename T>
 concept duck_type = (is_duck_type(^^T));
 
+// A duck type or a duck_ptr: what a trait's member may return in place of a
+// type that satisfies its traits.
+consteval bool is_duck_or_ptr(std::meta::info type) {
+    type = dealias(decay(type));
+    return is_duck_type(type) || (has_template_arguments(type) && template_of(type) == ^^duck_ptr);
+}
+
 consteval static bool is_duck_container(std::meta::info type) {
     type = dealias(decay(type));
     return has_template_arguments(type) && is_type(type) && template_of(type) == ^^duck;
@@ -47,10 +54,7 @@ consteval bool is_return_compatible(std::meta::info ret, std::meta::info tested_
     if (ret == trait_ret) {
         return true;
     }
-    if (!has_template_arguments(trait_ret)) {
-        return false;
-    }
-    if (!detail::is_duck_type(trait_ret) && template_of(trait_ret) != ^^duck_ptr) {
+    if (!is_duck_or_ptr(trait_ret)) {
         return false;
     }
 
@@ -387,11 +391,8 @@ consteval std::vector<std::meta::info> ducks_in_signature(std::meta::info member
     for (const auto param : parameters_of(member)) {
         types.push_back(type_of(param));
     }
-    return types | std::views::transform([](std::meta::info type) { return decay(type); }) |
-           std::views::filter([](std::meta::info type) {
-               return has_template_arguments(type) &&
-                      (is_duck_type(type) || template_of(type) == ^^duck_ptr);
-           }) |
+    return types | std::views::filter(is_duck_or_ptr) |
+           std::views::transform([](std::meta::info type) { return dealias(decay(type)); }) |
            std::ranges::to<std::vector>();
 }
 

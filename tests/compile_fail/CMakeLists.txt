@@ -18,7 +18,8 @@ set(compile_fail_tests
 # Without exceptions, an invalid trait only makes satisfies false.
 set(exceptions_only_tests
     satisfies_invalid_trait
-    destructor)
+    destructor
+    covariant_invalid_trait)
 
 foreach(name IN LISTS compile_fail_tests)
     set(source ${CMAKE_CURRENT_SOURCE_DIR}/${name}.cpp)
