@@ -40,6 +40,6 @@ These need [`rtti`](traits.md#rtti).
 ## `like` and predicates
 
 - [`like`](like.md#like): a trait made from an existing type.
-- [`is_meta_predicate`](like.md#is_meta_predicate): a predicate for `like`.
+- [`meta_predicate`](like.md#meta_predicate): a predicate for `like`.
 - [`all_of`, `any_of`, `none_of`](like.md#all_of-any_of-none_of): combine predicates.
 - [`include`, `exclude`](like.md#include-exclude): select members by name.
