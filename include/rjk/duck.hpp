@@ -566,19 +566,25 @@ consteval fn_qualifiers qualifiers_of(std::meta::info function) {
 #ifndef RJK_DISPLAY_ERROR_HPP
 #define RJK_DISPLAY_ERROR_HPP
 
+#include <meta>
+#include <string_view>
+
 namespace rjk::detail {
 template <fixed_string Error>
 consteval void display_error_impl() {
     static_assert(false, Error);
 }
 
-// Displays a static assertion based on non-constant branching. In general,
-// we prefer this to compile-time exceptions for the slightly more readable
-// error messages and the compatability with -fno-exceptions.
-consteval void display_error(std::string_view message) {
+// Throws when it can, since a static_assert is swallowed inside a concept.
+// std::meta::exception, as GCC hides the message of our own exception types.
+consteval void display_error(std::string_view message, [[maybe_unused]] std::meta::info from) {
+#ifdef __cpp_exceptions
+    throw std::meta::exception{message, from, source_location_of(from)};
+#else
     const auto message_refl = std::meta::reflect_constant(fixed_string{message});
     const auto error_func = substitute(^^display_error_impl, {message_refl});
     extract<void (*)()>(error_func);
+#endif
 }
 } // namespace rjk::detail
 
@@ -1399,8 +1405,9 @@ consteval void option_conflict(std::string_view option, std::meta::info prev_sou
                                std::string_view prev_value, std::meta::info source,
                                std::string_view value) {
     display_error(std::string{option} + " is " + prev_value + " in '" +
-                  display_string_of(remove_const(prev_source)) + "' but " + value + " in '" +
-                  display_string_of(remove_const(source)) + "'");
+                      display_string_of(remove_const(prev_source)) + "' but " + value + " in '" +
+                      display_string_of(remove_const(source)) + "'",
+                  source);
 }
 
 // The lookup rule trait or its bases declare, or lookup_rule::none.
@@ -1602,7 +1609,8 @@ consteval void check_trait_members(std::meta::info trait) {
     constexpr static auto ctx = std::meta::access_context::unprivileged();
     const auto report = [trait](std::meta::info member, std::string_view reason) {
         display_error(std::string{"Trait '"} + display_string_of(trait) + "' member '" +
-                      display_string_of(member) + "': " + std::string{reason});
+                          display_string_of(member) + "': " + std::string{reason},
+                      member);
     };
 
     std::vector<std::meta::info> declared_settings{};
@@ -1656,8 +1664,9 @@ consteval std::vector<std::meta::info> all_trait_members(std::meta::info trait) 
                    }
                    if (!using_like) {
                        display_error(std::string{"Trait '"} + display_string_of(trait) +
-                                     "' cannot hold non-member function '" +
-                                     display_string_of(member) + "'");
+                                         "' cannot hold non-member function '" +
+                                         display_string_of(member) + "'",
+                                     member);
                    }
                    return false;
                }) |
@@ -2996,7 +3005,7 @@ private:
         } else if constexpr (sizeof...(Traits) == 1UZ) {
             return SrcGen::template convert<Traits...[0]>(table);
         } else {
-            display_error("no conversion found");
+            display_error("no conversion found", ^^SrcGen);
         }
     }
 };
@@ -3958,8 +3967,9 @@ template <typename T, typename Duck>
 constexpr decltype(auto) get(Duck&& self) {
     constexpr static auto error_str =
         define_static_string(std::string{"duck does not hold '"} + display_string_of(^^T) + "'");
-    using held_type = std::remove_const_t<T>;
-#ifdef __EXCEPTIONS
+    // Only used by an assert without exceptions.
+    using held_type [[maybe_unused]] = std::remove_const_t<T>;
+#ifdef __cpp_exceptions
     if (!self.template has_type<held_type>()) {
         throw bad_duck_access{error_str};
     }
@@ -4018,7 +4028,7 @@ constexpr T* heap_construct(Alloc& alloc, Args&&... args) {
     using traits = std::allocator_traits<Alloc>;
 
     auto* obj = traits::allocate(alloc, 1);
-#ifdef __EXCEPTIONS
+#ifdef __cpp_exceptions
     try {
         traits::construct(alloc, obj, std::forward<Args>(args)...);
     } catch (...) {
@@ -5000,7 +5010,7 @@ public:
     constexpr explicit operator bool() const noexcept { return has_value(); }
 
     constexpr duck_view<Traits...> value() const {
-#ifdef __EXCEPTIONS
+#ifdef __cpp_exceptions
         if (!has_value()) {
             throw bad_duck_access{"duck_ptr is empty"};
         }
