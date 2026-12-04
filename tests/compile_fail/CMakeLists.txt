@@ -8,6 +8,8 @@ set(compile_fail_tests
     option_conflict
     two_options
     lookup_rule_conflict
+    satisfies_invalid_trait
+    destructor
     own_type_parameter
     base_member)
 
