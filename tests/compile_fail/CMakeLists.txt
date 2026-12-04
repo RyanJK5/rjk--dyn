@@ -14,6 +14,11 @@ set(compile_fail_tests
     own_type_parameter
     base_member)
 
+# Without exceptions, an invalid trait only makes satisfies false.
+set(exceptions_only_tests
+    satisfies_invalid_trait
+    destructor)
+
 foreach(name IN LISTS compile_fail_tests)
     set(source ${CMAKE_CURRENT_SOURCE_DIR}/${name}.cpp)
     # Re-run CMake when a file's expected message changes.
@@ -24,6 +29,9 @@ foreach(name IN LISTS compile_fail_tests)
     foreach(mode IN ITEMS "" no_exceptions)
         set(test compile_fail.${name})
         set(flags "")
+        if(mode AND name IN_LIST exceptions_only_tests)
+            continue()
+        endif()
         if(mode)
             set(test ${test}.${mode})
             set(flags -fno-exceptions)

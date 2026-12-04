@@ -287,6 +287,16 @@ struct WithDestructor {
 struct WithConversion {
     explicit operator bool() const;
 };
+struct WithCopyAssignment {
+    auto operator=(const WithCopyAssignment&) -> WithCopyAssignment&;
+};
+struct WithMoveAssignment {
+    auto operator=(WithMoveAssignment&&) -> WithMoveAssignment&;
+};
+// Assigning from another type is an ordinary operator.
+struct AssignableFromInt {
+    auto operator=(int) -> AssignableFromInt&;
+};
 struct InvalidBase : StaticMember {
     auto g() -> void;
 };
@@ -295,6 +305,7 @@ static_assert(rjk::trait<AllowedMembers>);
 static_assert(rjk::trait<Fooable> && rjk::trait<const Fooable>);
 static_assert(rjk::trait<rjk::copyable> && rjk::trait<rjk::rtti>);
 static_assert(rjk::trait<rjk::like<TemplateMember>>);
+static_assert(rjk::trait<AssignableFromInt>);
 
 // Only public members are checked, so a trait may keep anything private.
 struct PrivateInternals : private StaticMember {
@@ -326,6 +337,7 @@ static_assert(!rjk::trait<LooseDerived>);
 static_assert(!rjk::trait<WithConstructor>);
 static_assert(!rjk::trait<WithDestructor>);
 static_assert(!rjk::trait<WithConversion>);
+static_assert(!rjk::trait<WithCopyAssignment> && !rjk::trait<WithMoveAssignment>);
 static_assert(!rjk::trait<InvalidBase>);
 static_assert(!rjk::trait<int> && !rjk::trait<Fooable&>);
 

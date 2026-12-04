@@ -350,6 +350,11 @@ consteval std::optional<std::string_view> unsupported_reason(std::meta::info tra
         return "constructors and destructors are not allowed in a trait definition, except a "
                "defaulted copy constructor";
     }
+    // Whether a duck can be assigned depends on the traits that make it
+    // copyable, not on a trait's own assignment.
+    if (is_copy_assignment(member) || is_move_assignment(member)) {
+        return "copy and move assignment operators are not allowed in a trait definition";
+    }
     if (is_conversion_function(member)) {
         return "conversion functions are not allowed in a trait definition";
     }
