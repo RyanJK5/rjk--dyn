@@ -1,4 +1,5 @@
-# Each file must fail to compile with output matching the regex in its "// error: " line.
+# Each file must fail to compile with output matching the regex in its "// error: " line,
+# with and without exceptions, which report errors differently.
 set(compile_fail_tests
     member_template
     static_member
@@ -18,9 +19,17 @@ foreach(name IN LISTS compile_fail_tests)
     file(STRINGS ${source} expected REGEX "^// error: " LIMIT_COUNT 1)
     string(REPLACE "// error: " "" expected "${expected}")
 
-    add_test(NAME compile_fail.${name}
-        COMMAND ${CMAKE_CXX_COMPILER} $<TARGET_PROPERTY:rjk_duck,INTERFACE_COMPILE_OPTIONS>
-            -I${PROJECT_SOURCE_DIR}/include -fsyntax-only ${source}
-        COMMAND_EXPAND_LISTS)
-    set_tests_properties(compile_fail.${name} PROPERTIES PASS_REGULAR_EXPRESSION "${expected}")
+    foreach(mode IN ITEMS "" no_exceptions)
+        set(test compile_fail.${name})
+        set(flags "")
+        if(mode)
+            set(test ${test}.${mode})
+            set(flags -fno-exceptions)
+        endif()
+        add_test(NAME ${test}
+            COMMAND ${CMAKE_CXX_COMPILER} $<TARGET_PROPERTY:rjk_duck,INTERFACE_COMPILE_OPTIONS>
+                ${flags} -I${PROJECT_SOURCE_DIR}/include -fsyntax-only ${source}
+            COMMAND_EXPAND_LISTS)
+        set_tests_properties(${test} PROPERTIES PASS_REGULAR_EXPRESSION "${expected}")
+    endforeach()
 endforeach()
