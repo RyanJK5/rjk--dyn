@@ -6,19 +6,19 @@ Make a trait from an existing type. See [05_like.md](../traits/05_like.md).
 
 ```c++
 template <typename T,
-          is_meta_predicate auto Predicate = [](std::meta::info) consteval { return true; }>
+          meta_predicate auto Predicate = [](std::meta::info) consteval { return true; }>
 struct like {};
 ```
 
 A trait made from `T`'s public, user-declared member functions and member
 operators for which `Predicate` returns `true`.
 
-## `is_meta_predicate`
+## `meta_predicate`
 
 ```c++
 template <typename Func>
-concept is_meta_predicate = std::invocable<Func, std::meta::info> &&
-                            std::same_as<std::invoke_result_t<Func, std::meta::info>, bool>;
+concept meta_predicate = std::invocable<Func, std::meta::info> &&
+                         std::same_as<std::invoke_result_t<Func, std::meta::info>, bool>;
 ```
 
 A function taking a member's `std::meta::info` and returning `bool`.
@@ -26,13 +26,13 @@ A function taking a member's `std::meta::info` and returning `bool`.
 ## `all_of`, `any_of`, `none_of`
 
 ```c++
-template <is_meta_predicate auto... Predicates>
+template <meta_predicate auto... Predicates>
 constexpr auto all_of = /* ... */;                                      // (1)
 
-template <is_meta_predicate auto... Predicates>
+template <meta_predicate auto... Predicates>
 constexpr auto any_of = /* ... */;                                      // (2)
 
-template <is_meta_predicate auto... Predicates>
+template <meta_predicate auto... Predicates>
 constexpr auto none_of = /* ... */;                                     // (3)
 ```
 

@@ -787,23 +787,23 @@ constexpr std::string_view enum_to_string(E value) {
 } // namespace detail
 
 template <typename Func>
-concept is_meta_predicate = std::invocable<Func, std::meta::info> &&
-                            std::same_as<std::invoke_result_t<Func, std::meta::info>, bool>;
+concept meta_predicate = std::invocable<Func, std::meta::info> &&
+                         std::same_as<std::invoke_result_t<Func, std::meta::info>, bool>;
 
 // Models a trait based on the type's public interface and the provided predicate.
 template <typename T,
-          is_meta_predicate auto Predicate = [](std::meta::info) consteval { return true; }>
+          meta_predicate auto Predicate = [](std::meta::info) consteval { return true; }>
 struct like {};
 
-template <is_meta_predicate auto... Predicates>
+template <meta_predicate auto... Predicates>
 constexpr inline auto all_of =
     [](std::meta::info member) { return (std::invoke(Predicates, member) && ...); };
 
-template <is_meta_predicate auto... Predicates>
+template <meta_predicate auto... Predicates>
 constexpr inline auto any_of =
     [](std::meta::info member) { return (std::invoke(Predicates, member) || ...); };
 
-template <is_meta_predicate auto... Predicates>
+template <meta_predicate auto... Predicates>
 constexpr inline auto none_of =
     [](std::meta::info member) { return !(std::invoke(Predicates, member) || ...); };
 
