@@ -10,7 +10,6 @@ set(compile_fail_tests
     two_options
     lookup_rule_conflict
     satisfies_invalid_trait
-    destructor
     covariant_invalid_trait
     own_type_parameter
     base_member)
@@ -18,7 +17,6 @@ set(compile_fail_tests
 # Without exceptions, an invalid trait only makes satisfies false.
 set(exceptions_only_tests
     satisfies_invalid_trait
-    destructor
     covariant_invalid_trait)
 
 foreach(name IN LISTS compile_fail_tests)

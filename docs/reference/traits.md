@@ -20,11 +20,11 @@ compile error that says why. With `-fno-exceptions`, it's `false` instead.
 ## `trait`
 
 ```c++
-template <typename Trait>
+template <typename T>
 concept trait = /* ... */;
 ```
 
-Whether `Trait` is a valid trait. See [01_overview.md](../traits/01_overview.md).
+Whether `T` is a valid trait. See [01_overview.md](../traits/01_overview.md).
 
 ## `copyable`
 
