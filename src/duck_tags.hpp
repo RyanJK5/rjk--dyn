@@ -35,7 +35,7 @@ concept duck_type = (is_duck_type(^^T));
 // A duck type or a duck_ptr: what a trait's member may return in place of a
 // type that satisfies its traits.
 consteval bool is_duck_or_ptr(std::meta::info type) {
-    type = dealias(decay(type));
+    type = decay(type);
     return is_duck_type(type) || (has_template_arguments(type) && template_of(type) == ^^duck_ptr);
 }
 
@@ -381,11 +381,8 @@ struct trait_issue {
 // The duck types in member's signature, e.g. a duck-covariant return type.
 consteval std::vector<std::meta::info> ducks_in_signature(std::meta::info member) {
     std::vector types{return_type_of(member)};
-    for (const auto param : parameters_of(member)) {
-        types.push_back(type_of(param));
-    }
-    return types | std::views::filter(is_duck_or_ptr) |
-           std::views::transform([](std::meta::info type) { return dealias(decay(type)); }) |
+    types.append_range(parameters_of(member) | std::views::transform(std::meta::type_of));
+    return types | std::views::transform(std::meta::decay) | std::views::filter(is_duck_or_ptr) |
            std::ranges::to<std::vector>();
 }
 

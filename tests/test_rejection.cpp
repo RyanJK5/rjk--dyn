@@ -330,6 +330,10 @@ static_assert(!rjk::trait<int> && !rjk::trait<Fooable&>);
 struct ReturnsInvalidDuck {
     auto get() -> rjk::duck<StaticMember>;
 };
+using InvalidDuck = rjk::duck<StaticMember>;
+struct ReturnsInvalidAlias {
+    auto get() const -> const InvalidDuck&;
+};
 struct TakesInvalidView {
     auto take(rjk::duck_view<StaticMember>) -> void;
 };
@@ -346,6 +350,7 @@ struct MutualB {
 
 static_assert(!rjk::trait<ReturnsInvalidDuck>);
 static_assert(!rjk::trait<TakesInvalidView>);
+static_assert(!rjk::trait<ReturnsInvalidAlias>);
 static_assert(rjk::trait<ReturnsSelf>);
 static_assert(rjk::trait<MutualA> && rjk::trait<MutualB>);
 
