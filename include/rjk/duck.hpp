@@ -1576,7 +1576,7 @@ consteval std::optional<std::string_view> unsupported_reason(std::meta::info tra
     if (!is_function(member) || !is_user_declared(member)) {
         return std::nullopt;
     }
-    // A defaulted copy constructor, like rjk::copyable's, makes a duck copyable.
+
     if (is_copy_constructor(member) && is_defaulted(member)) {
         return std::nullopt;
     }
