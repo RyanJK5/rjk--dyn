@@ -32,6 +32,7 @@ ctest --test-dir build/tests --output-on-failure
 
 - **Branches and PRs:** one branch and PR per issue, named `<type>/<issue>-<slug>`. Put `Closes #N` in the body.
 - **Labels:** add fitting labels to every issue and PR from the existing set (`gh label list`).
+- **Reviews:** after opening a PR, wait for the Claude Code Review check to finish, then address each of its comments and reply to it. A comment about a separate problem becomes an issue, as under Scope.
 - **Scope:** if you find a separate problem, open an issue for it instead of fixing it in the same PR.
 - **Ask first** before merging, force-pushing, pushing to `master`, or closing someone else's issue or PR.
 

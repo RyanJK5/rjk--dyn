@@ -354,6 +354,35 @@ static_assert(!rjk::trait<WithCopyAssignment> && !rjk::trait<WithMoveAssignment>
 static_assert(!rjk::trait<InvalidBase>);
 static_assert(!rjk::trait<int> && !rjk::trait<Fooable&>);
 
+// A trait is only valid if the ducks in its signatures have valid traits. A
+// trait may take ducks of itself, or of traits that take ducks of it.
+struct ReturnsInvalidDuck {
+    auto get() -> rjk::duck<StaticMember>;
+};
+using InvalidDuck = rjk::duck<StaticMember>;
+struct ReturnsInvalidAlias {
+    auto get() const -> const InvalidDuck&;
+};
+struct TakesInvalidView {
+    auto take(rjk::duck_view<StaticMember>) -> void;
+};
+struct ReturnsSelf {
+    auto clone() const -> rjk::duck<ReturnsSelf>;
+};
+struct MutualB;
+struct MutualA {
+    auto to_b() const -> rjk::duck<MutualB>;
+};
+struct MutualB {
+    auto to_a() const -> rjk::duck<MutualA>;
+};
+
+static_assert(!rjk::trait<ReturnsInvalidDuck>);
+static_assert(!rjk::trait<TakesInvalidView>);
+static_assert(!rjk::trait<ReturnsInvalidAlias>);
+static_assert(rjk::trait<ReturnsSelf>);
+static_assert(rjk::trait<MutualA> && rjk::trait<MutualB>);
+
 // satisfies is a compile error for an invalid trait (compile_fail/), so code
 // that probes checks trait first, which short-circuits.
 template <typename T, typename Trait>
