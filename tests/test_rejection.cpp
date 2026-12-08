@@ -284,6 +284,16 @@ struct WithConstructor {
 struct WithDestructor {
     ~WithDestructor();
 };
+// Only a defaulted copy constructor is allowed, so these are rejected too.
+struct WithDefaultedDestructor {
+    ~WithDefaultedDestructor() = default;
+};
+struct WithDefaultedMove {
+    WithDefaultedMove(WithDefaultedMove&&) = default;
+};
+struct WithDeletedCopy {
+    WithDeletedCopy(const WithDeletedCopy&) = delete;
+};
 struct WithConversion {
     explicit operator bool() const;
 };
@@ -336,6 +346,9 @@ static_assert(!rjk::trait<TwoOptions>);
 static_assert(!rjk::trait<LooseDerived>);
 static_assert(!rjk::trait<WithConstructor>);
 static_assert(!rjk::trait<WithDestructor>);
+static_assert(!rjk::trait<WithDefaultedDestructor>);
+static_assert(!rjk::trait<WithDefaultedMove>);
+static_assert(!rjk::trait<WithDeletedCopy>);
 static_assert(!rjk::trait<WithConversion>);
 static_assert(!rjk::trait<WithCopyAssignment> && !rjk::trait<WithMoveAssignment>);
 static_assert(!rjk::trait<InvalidBase>);
