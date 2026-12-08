@@ -49,7 +49,9 @@ static_assert(!rjk::satisfies<MyOtherStruct, Fooable>);
 ## Copyability
 
 If a trait has an **user-declared** default copy constructor,
-it will require that all types passed in be copy constructible.
+it will require that all types passed in be copy constructible. It's the only constructor,
+destructor or assignment operator a trait may declare, so a deleted copy constructor or a
+defaulted move constructor is an error.
 
 ```c++
 struct copyable {
@@ -105,10 +107,14 @@ struct TraitE {
 };
 
 struct TraitF {
-    TraitF(int); // constructor
+    ~TraitF(); // constructor or destructor
 };
 
 struct TraitG {
     explicit operator bool() const; // conversion function
+};
+
+struct TraitH {
+    auto operator=(const TraitH&) -> TraitH&; // copy or move assignment
 };
 ```
