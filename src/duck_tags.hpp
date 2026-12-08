@@ -338,22 +338,15 @@ consteval std::optional<std::string_view> unsupported_reason(std::meta::info tra
         return std::nullopt;
     }
 
-    // Implicit members aren't part of the interface.
-    if (!is_function(member) || !is_user_declared(member)) {
+    // Implicit members, and special members like copyable's copy constructor,
+    // aren't part of the interface.
+    const bool is_declared_function =
+        is_function(member) && is_user_declared(member) && !is_special_member_function(member);
+    if (!is_declared_function) {
         return std::nullopt;
     }
-    // A defaulted copy constructor, like rjk::copyable's, makes a duck copyable.
-    if (is_copy_constructor(member) && is_defaulted(member)) {
-        return std::nullopt;
-    }
-    if (is_constructor(member) || is_destructor(member)) {
-        return "constructors and destructors are not allowed in a trait definition, except a "
-               "defaulted copy constructor";
-    }
-    // Whether a duck can be assigned depends on the traits that make it
-    // copyable, not on a trait's own assignment.
-    if (is_copy_assignment(member) || is_move_assignment(member)) {
-        return "copy and move assignment operators are not allowed in a trait definition";
+    if (is_constructor(member)) {
+        return "constructors are not allowed in a trait definition";
     }
     if (is_conversion_function(member)) {
         return "conversion functions are not allowed in a trait definition";

@@ -103,14 +103,10 @@ struct TraitE {
 };
 
 struct TraitF {
-    ~TraitF(); // constructor or destructor
+    TraitF(int); // constructor
 };
 
 struct TraitG {
     explicit operator bool() const; // conversion function
-};
-
-struct TraitH {
-    auto operator=(const TraitH&) -> TraitH&; // copy or move assignment
 };
 ```
