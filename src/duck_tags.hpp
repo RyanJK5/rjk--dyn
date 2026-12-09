@@ -11,6 +11,7 @@
 #include "detail/meta_util.hpp"
 #include "detail/overload_resolution.hpp"
 
+#include <array>
 #include <functional>
 
 namespace rjk::detail {
@@ -614,17 +615,21 @@ consteval bool matches_operator(std::meta::info type, std::meta::info op_member)
     }
 }
 
+consteval bool satisfies_member(std::meta::info type, std::meta::info trait,
+                                std::meta::info member) {
+    if (is_copy_constructor(member)) {
+        return is_copy_constructible_type(type);
+    }
+    if (is_operator_function(member)) {
+        return matches_operator(type, member);
+    }
+    return matches_function(type, trait, member);
+}
+
 consteval bool satisfies_trait(std::meta::info type, std::meta::info trait,
                                const std::meta::reflection_range auto& members) {
-    return std::ranges::all_of(members, [=](auto member) {
-        if (is_copy_constructor(member)) {
-            return is_copy_constructible_type(type);
-        }
-        if (is_operator_function(member)) {
-            return matches_operator(type, member);
-        }
-        return matches_function(type, trait, member);
-    });
+    return std::ranges::all_of(members,
+                               [=](auto member) { return satisfies_member(type, trait, member); });
 }
 
 consteval bool satisfies_trait(std::meta::info type, std::meta::info trait) {
@@ -660,6 +665,80 @@ consteval std::string pretty_name_of(std::meta::info member) {
     }
 }
 
+// Why type's members don't satisfy the named trait member. Each check relaxes
+// one requirement of the call, so the first that passes names what's wrong.
+consteval std::string function_mismatch(std::meta::info type, std::meta::info trait,
+                                        std::meta::info member) {
+    const auto name = "'" + std::string{identifier_of(member)} + "'";
+    const bool has_name =
+        (is_class_type(type) || is_union_type(type)) &&
+        std::ranges::any_of(all_members_of(type), [=](std::meta::info candidate) {
+            return has_identifier(candidate) && identifier_of(candidate) == identifier_of(member);
+        });
+    if (!has_name) {
+        return name + " is not a member";
+    }
+    if (function_lookup_rule_for(trait) == lookup_rule::strict) {
+        return name + " doesn't match exactly, as lookup_rule::strict requires";
+    }
+
+    const auto sig = type_of(member);
+    const member_info info{.identifier = fixed_string{identifier_of(member)},
+                           .param_count = parameters_of(sig).size()};
+    const auto calls = [=](std::meta::info self, bool require_noexcept, auto check_ret) {
+        std::vector args{
+            std::meta::reflect_constant(choose_set(type, info, self, parameters_of(sig))),
+            std::meta::reflect_constant(require_noexcept), self,
+            std::meta::reflect_constant(check_ret)};
+        args.append_range(parameters_of(sig));
+        return extract<bool>(substitute(^^set_satisfies, args));
+    };
+    const auto self = self_type_for(sig, type);
+    const auto any_return = [](auto) { return true; };
+
+    if (calls(self, false, return_check_for(type, sig, lookup_rule::none))) {
+        return name + " is not noexcept";
+    }
+    if (calls(self, false, any_return)) {
+        return name + " has an incompatible return type";
+    }
+    if (is_const(remove_reference(self)) &&
+        calls(add_lvalue_reference(remove_const(remove_reference(self))), false, any_return)) {
+        return name + " is not const";
+    }
+    return name + " can't be called with the trait's parameters";
+}
+
+// Why type doesn't satisfy the trait member, if it doesn't.
+consteval std::optional<std::string> member_mismatch(std::meta::info type, std::meta::info trait,
+                                                     std::meta::info member) {
+    if (satisfies_member(type, trait, member)) {
+        return std::nullopt;
+    }
+    if (is_copy_constructor(member)) {
+        return std::string{"it isn't copy constructible"};
+    }
+    if (is_operator_function(member)) {
+        return "nothing matches '" + std::string{display_string_of(member)} + "'";
+    }
+    return function_mismatch(type, trait, member);
+}
+
+// Names the first trait member type doesn't satisfy and why, or is empty.
+consteval std::string_view why_not_message(std::meta::info type,
+                                           std::span<const std::meta::info> traits) {
+    for (const auto trait : traits) {
+        for (const auto member : all_trait_members(trait)) {
+            if (const auto reason = member_mismatch(type, trait, member)) {
+                return std::define_static_string("'" + std::string{display_string_of(type)} +
+                                                 "' doesn't satisfy '" + display_string_of(trait) +
+                                                 "': " + *reason);
+            }
+        }
+    }
+    return {};
+}
+
 } // namespace rjk::detail
 
 namespace rjk {
@@ -675,6 +754,16 @@ concept satisfies = (detail::report_trait_issue<Traits>() && ...) && [] consteva
     std::vector<std::meta::info> traits{^^Traits...};
     return std::ranges::all_of(
         traits, [](auto trait) { return detail::satisfies_trait(decay(^^T), trait); });
+}();
+
+// Why T doesn't satisfy Traits, for a static_assert message. Empty if it does.
+template <typename T, typename... Traits>
+constexpr std::string_view why_not = [] consteval -> std::string_view {
+    if (!(detail::report_trait_issue<Traits>() && ...)) {
+        return {};
+    }
+    constexpr static std::array<std::meta::info, sizeof...(Traits)> traits{^^Traits...};
+    return detail::why_not_message(decay(^^T), traits);
 }();
 
 } // namespace rjk
