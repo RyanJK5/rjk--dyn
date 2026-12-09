@@ -25,8 +25,8 @@ constexpr std::string_view why_not = /* ... */;
 ```
 
 Why `T` doesn't [`satisfy`](#satisfies) `Traits`, for a `static_assert` message.
-It names the first trait member `T` doesn't satisfy, and why. Empty if `T`
-satisfies `Traits`.
+It names the first trait member `T` doesn't satisfy, and one reason why, even
+if there are several. Empty if `T` satisfies `Traits`.
 
 ```c++
 static_assert(rjk::satisfies<T, Drawable>, rjk::why_not<T, Drawable>);

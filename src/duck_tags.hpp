@@ -212,15 +212,31 @@ consteval auto return_check_for(std::meta::info type, std::meta::info sig, looku
     };
 }
 
-// Whether calling `set` as the trait member `sig` is called satisfies it.
-consteval bool set_satisfies_sig(std::meta::info set, std::meta::info type, std::meta::info sig,
-                                 lookup_rule rule) {
+// Whether calling `set` on `self` with the trait member `sig`'s arguments
+// compiles, passes check_ret, and is noexcept if require_noexcept.
+consteval bool set_calls(std::meta::info set, std::meta::info self, std::meta::info sig,
+                         bool require_noexcept, auto check_ret) {
     std::vector args{std::meta::reflect_constant(set),
-                     std::meta::reflect_constant(is_noexcept(sig)), self_type_for(sig, type),
-                     std::meta::reflect_constant(return_check_for(type, sig, rule))};
+                     std::meta::reflect_constant(require_noexcept), self,
+                     std::meta::reflect_constant(check_ret)};
     args.append_range(parameters_of(sig));
 
     return extract<bool>(substitute(^^set_satisfies, args));
+}
+
+// Whether calling `set` as the trait member `sig` is called satisfies it.
+consteval bool set_satisfies_sig(std::meta::info set, std::meta::info type, std::meta::info sig,
+                                 lookup_rule rule) {
+    return set_calls(set, self_type_for(sig, type), sig, is_noexcept(sig),
+                     return_check_for(type, sig, rule));
+}
+
+// set_calls with the overloads of type's members named by info, as chosen for
+// self. why_not relaxes self, require_noexcept and check_ret to find what fails.
+consteval bool member_calls(std::meta::info type, const member_info& info, std::meta::info sig,
+                            std::meta::info self, bool require_noexcept, auto check_ret) {
+    const auto set = choose_set(decay(type), info, self, parameters_of(sig));
+    return set_calls(set, self, sig, require_noexcept, check_ret);
 }
 
 // Under lookup_rule::strict, an impl function matches only if its parameters
@@ -277,8 +293,8 @@ consteval bool has_member(const member_info& info, std::meta::info type, std::me
             [=](auto member) { return is_strictly_compatible(member, sig, type); });
     }
 
-    const auto set = choose_set(decay(type), info, self_type_for(sig, type), parameters_of(sig));
-    return set_satisfies_sig(set, type, sig, rule);
+    return member_calls(type, info, sig, self_type_for(sig, type), is_noexcept(sig),
+                        return_check_for(type, sig, rule));
 }
 
 consteval bool matches_function(std::meta::info type, std::meta::info trait,
@@ -670,13 +686,17 @@ consteval std::string pretty_name_of(std::meta::info member) {
 consteval std::string function_mismatch(std::meta::info type, std::meta::info trait,
                                         std::meta::info member) {
     const auto name = "'" + std::string{identifier_of(member)} + "'";
-    const bool has_name =
-        (is_class_type(type) || is_union_type(type)) &&
-        std::ranges::any_of(all_members_of(type), [=](std::meta::info candidate) {
-            return has_identifier(candidate) && identifier_of(candidate) == identifier_of(member);
-        });
-    if (!has_name) {
+    if (!is_class_type(type) && !is_union_type(type)) {
         return name + " is not a member";
+    }
+    const auto named = [=](std::meta::info candidate) {
+        return has_identifier(candidate) && identifier_of(candidate) == identifier_of(member);
+    };
+    if (!std::ranges::any_of(all_members_of(type), named)) {
+        constexpr static auto unchecked = std::meta::access_context::unchecked();
+        const bool hidden = std::ranges::any_of(
+            recursive_search(type, std::meta::members_of, unchecked, unchecked), named);
+        return name + (hidden ? " is not public" : " is not a member");
     }
     if (function_lookup_rule_for(trait) == lookup_rule::strict) {
         return name + " doesn't match exactly, as lookup_rule::strict requires";
@@ -685,25 +705,19 @@ consteval std::string function_mismatch(std::meta::info type, std::meta::info tr
     const auto sig = type_of(member);
     const member_info info{.identifier = fixed_string{identifier_of(member)},
                            .param_count = parameters_of(sig).size()};
-    const auto calls = [=](std::meta::info self, bool require_noexcept, auto check_ret) {
-        std::vector args{
-            std::meta::reflect_constant(choose_set(type, info, self, parameters_of(sig))),
-            std::meta::reflect_constant(require_noexcept), self,
-            std::meta::reflect_constant(check_ret)};
-        args.append_range(parameters_of(sig));
-        return extract<bool>(substitute(^^set_satisfies, args));
-    };
     const auto self = self_type_for(sig, type);
     const auto any_return = [](auto) { return true; };
 
-    if (calls(self, false, return_check_for(type, sig, lookup_rule::none))) {
+    if (member_calls(type, info, sig, self, false,
+                     return_check_for(type, sig, lookup_rule::none))) {
         return name + " is not noexcept";
     }
-    if (calls(self, false, any_return)) {
+    if (member_calls(type, info, sig, self, false, any_return)) {
         return name + " has an incompatible return type";
     }
     if (is_const(remove_reference(self)) &&
-        calls(add_lvalue_reference(remove_const(remove_reference(self))), false, any_return)) {
+        member_calls(type, info, sig, add_lvalue_reference(remove_const(remove_reference(self))),
+                     false, any_return)) {
         return name + " is not const";
     }
     return name + " can't be called with the trait's parameters";
